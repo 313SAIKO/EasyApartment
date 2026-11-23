@@ -36,6 +36,9 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 lg:h-screen lg:flex-row">
+      <a href="#main-content" className="ui-skip">
+        ข้ามไปเนื้อหา
+      </a>
       {/* Sidebar */}
       <Sidebar pathname={pathname} />
 
@@ -43,8 +46,14 @@ export default function AdminLayout({
       <div className="flex min-w-0 flex-col flex-1 lg:overflow-hidden">
         <AdminTopNav />
 
-        <main className="min-w-0 flex-1 p-3 sm:p-6 lg:overflow-y-auto">
-          {children}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 p-3 sm:p-6 lg:overflow-y-auto"
+        >
+          <div key={pathname} className="ui-enter">
+            {children}
+          </div>
         </main>
       </div>
     </div>

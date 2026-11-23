@@ -16,3 +16,7 @@ Thumbs.db
 
 # build
 dist
+
+# Python skill validation
+__pycache__/
+*.pyc

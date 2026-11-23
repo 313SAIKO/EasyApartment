@@ -13,8 +13,20 @@ export default function Modal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (isOpen && !dialog.current?.open) dialog.current?.showModal();
-    if (!isOpen) dialog.current?.close();
+    const panel = dialog.current;
+    if (!isOpen) {
+      panel?.close();
+      return;
+    }
+    const trigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    if (panel && !panel.open) panel.showModal();
+    return () => {
+      panel?.close();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, [isOpen]);
   return (
     <dialog
@@ -24,7 +36,7 @@ export default function Modal({
         event.preventDefault();
         onClose();
       }}
-      className={`m-auto w-[calc(100%_-_2rem)] max-h-[90dvh] overflow-y-auto rounded-xl bg-white shadow-lg backdrop:bg-black/40 ${panelClassName}`}
+      className={`ui-dialog m-auto w-[calc(100%_-_2rem)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-white shadow-xl ${panelClassName}`}
     >
       <button
         aria-label="ปิดรายละเอียด"

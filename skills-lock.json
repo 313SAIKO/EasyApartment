@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "kind": "project-local-adaptations",
+  "reviewed_on": "2026-11-23",
+  "skills": [
+    {
+      "name": "easyapartment-browser-testing",
+      "local_path": ".agents/skills/easyapartment-browser-testing/SKILL.md",
+      "local_sha256": "09c88e4831a9022c88e4b42a687a5432357dd0f80cd0ddbb817ea01d120e18d7",
+      "source": {
+        "repo": "microsoft/playwright-cli",
+        "commit": "c872a33cec77fa03c28fa7c6d1ad99d15d04ce42",
+        "path": "skills/playwright-cli/SKILL.md",
+        "url": "https://github.com/microsoft/playwright-cli/blob/c872a33cec77fa03c28fa7c6d1ad99d15d04ce42/skills/playwright-cli/SKILL.md",
+        "sha256": "1c4c34000f6102ee71fe91bf25351a221f7da37f48f2d556e1756f66e17d356f"
+      }
+    },
+    {
+      "name": "easyapartment-security-review",
+      "local_path": ".agents/skills/easyapartment-security-review/SKILL.md",
+      "local_sha256": "3b352ed0e60239d5c17fbac00b180b239ca450491f1d750113048ef7cfce2c6b",
+      "source": {
+        "repo": "trailofbits/skills",
+        "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+        "path": "plugins/differential-review/skills/differential-review/SKILL.md",
+        "url": "https://github.com/trailofbits/skills/blob/149d7b21f4067765b82e67029730b42d228ef4b4/plugins/differential-review/skills/differential-review/SKILL.md",
+        "sha256": "f9af6a8193fc1a9f8ca3c54bb8d19095a5f20c9472ca6d014488bbde50b67da0"
+      }
+    },
+    {
+      "name": "easyapartment-prisma-cli",
+      "local_path": ".agents/skills/easyapartment-prisma-cli/SKILL.md",
+      "local_sha256": "465cc16fe69db7dca3782978a49e31d0c382773ed26a10dec42bc67b141eab64",
+      "source": {
+        "repo": "prisma/skills",
+        "commit": "a6f192959cf43b08aa330fe1ffca090267215812",
+        "path": "prisma-cli/SKILL.md",
+        "url": "https://github.com/prisma/skills/blob/a6f192959cf43b08aa330fe1ffca090267215812/prisma-cli/SKILL.md",
+        "sha256": "e20d1a307dd836ede8c3ac5f8cdd4f91d77cc6f09ee9b0621bd2efde295ae229"
+      }
+    },
+    {
+      "name": "easyapartment-prisma-client",
+      "local_path": ".agents/skills/easyapartment-prisma-client/SKILL.md",
+      "local_sha256": "bd88364ec3c94a4cd52e3e20293209060b5a831443963cfc6fa38f7d9d37feba",
+      "source": {
+        "repo": "prisma/skills",
+        "commit": "a6f192959cf43b08aa330fe1ffca090267215812",
+        "path": "prisma-client-api/SKILL.md",
+        "url": "https://github.com/prisma/skills/blob/a6f192959cf43b08aa330fe1ffca090267215812/prisma-client-api/SKILL.md",
+        "sha256": "d033821313dc64b2b7dee120c6904b7d4457813e3b9c82d9584f7dee74baabe4"
+      }
+    },
+    {
+      "name": "easyapartment-postgres",
+      "local_path": ".agents/skills/easyapartment-postgres/SKILL.md",
+      "local_sha256": "f3be2045e73609ed1befbaab034206cf9685972de3727286f6b97d9f239a0fda",
+      "source": {
+        "repo": "supabase/agent-skills",
+        "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+        "path": "skills/supabase-postgres-best-practices/SKILL.md",
+        "url": "https://github.com/supabase/agent-skills/blob/c9be0e931b7930f7d02126d04774d904c381e7d7/skills/supabase-postgres-best-practices/SKILL.md",
+        "sha256": "ad65e776f45e761bafc609d3f506c77c1032225aa65e0c4c02f241b8071e5855"
+      }
+    },
+    {
+      "name": "easyapartment-react-performance",
+      "local_path": ".agents/skills/easyapartment-react-performance/SKILL.md",
+      "local_sha256": "577c29269bc3371a57e7b5fa9387ac78d8895e539c30d4f97a9f8898efa45507",
+      "source": {
+        "repo": "vercel-labs/agent-skills",
+        "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+        "path": "skills/react-best-practices/SKILL.md",
+        "url": "https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/react-best-practices/SKILL.md",
+        "sha256": "71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355"
+      }
+    },
+    {
+      "name": "easyapartment-web-accessibility",
+      "local_path": ".agents/skills/easyapartment-web-accessibility/SKILL.md",
+      "local_sha256": "19af82ec15f895a9e4ed6e64f8c43f923ebe11ff7606fb9dde55f813992f8aef",
+      "source": {
+        "repo": "vercel-labs/agent-skills",
+        "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+        "path": "skills/web-design-guidelines/SKILL.md",
+        "url": "https://github.com/vercel-labs/agent-skills/blob/5a37a6329fbad3666c3207392a6a7c0110e92efb/skills/web-design-guidelines/SKILL.md",
+        "sha256": "360b1240acfffa95e76373db9f837a1f28aba8f6d4c361e3d588be0eaefaa070"
+      }
+    },
+    {
+      "name": "easyapartment-ui-polish",
+      "local_path": ".agents/skills/easyapartment-ui-polish/SKILL.md",
+      "local_sha256": "f4d279310c6510d4e3a6be509cf7fe1271de81a0cb31877f37f90bf24d701cfb",
+      "source": {
+        "repo": "pbakaus/impeccable",
+        "commit": "b49177d32788f2dc585c42831d845dacf1ebed2c",
+        "path": ".agents/skills/impeccable/SKILL.md",
+        "url": "https://github.com/pbakaus/impeccable/blob/b49177d32788f2dc585c42831d845dacf1ebed2c/.agents/skills/impeccable/SKILL.md",
+        "sha256": "dc7c49c1ad645d0ab8737e852419bba0a9db27cdceebad3630e88d5f772813be"
+      }
+    },
+    {
+      "name": "easyapartment-debugging",
+      "local_path": ".agents/skills/easyapartment-debugging/SKILL.md",
+      "local_sha256": "8febcab42892d9632a3ea59d24a590836fe15737f93a1c8b81cd22245e03d714",
+      "source": {
+        "repo": "obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "path": "skills/systematic-debugging/SKILL.md",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/systematic-debugging/SKILL.md",
+        "sha256": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202"
+      }
+    },
+    {
+      "name": "easyapartment-verification",
+      "local_path": ".agents/skills/easyapartment-verification/SKILL.md",
+      "local_sha256": "bb2c9b1d026f217de37c792b4d9bcca2b89ac5f97e50269e83bb0da9c42d8cb8",
+      "source": {
+        "repo": "obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "path": "skills/verification-before-completion/SKILL.md",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/verification-before-completion/SKILL.md",
+        "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
+      }
+    }
+  ]
+}

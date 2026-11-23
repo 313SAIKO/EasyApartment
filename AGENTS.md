@@ -19,3 +19,9 @@
 - Preserve frontend/API compatibility while migrating, including role restrictions, tenant ownership, refresh-token rotation, and logout behavior.
 - Verify affected workflows and access controls with appropriate tests. Distinguish real PostgreSQL integration tests from mocked tests and report external services that could not be verified.
 - Test fixtures and cleanup must be restricted to identifiable test data in the development/test database.
+
+## Project skills
+
+- Project-adapted skills live in `.agents/skills/`; choose by the task using [the skill map](docs/agent-skills.md). Read only the relevant skills, not the whole collection.
+- These local adaptations preserve the project stack and authorization boundaries. Upstream examples, scripts, and links do not authorize upgrades, destructive resets, production access, or external publication.
+- When changing these skills, run `python scripts/validate_skills.py` and review the source pin and local instructions together.

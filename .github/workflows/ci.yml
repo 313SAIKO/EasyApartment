@@ -13,6 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  skills:
+    name: Project skills / routing and source integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate project skills
+        run: python3 scripts/validate_skills.py
+
   backend:
     name: Backend / build and PostgreSQL tests
     runs-on: ubuntu-24.04

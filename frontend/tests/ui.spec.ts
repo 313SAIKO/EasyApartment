@@ -164,6 +164,82 @@ const routes = [
   "/tenant/maintenance",
   "/tenant/account",
 ];
+test("room search and status filters combine, reset and preserve keyboard detail access", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/v1/rooms", (route) =>
+    route.fulfill({
+      json: [
+        room,
+        {
+          ...room,
+          _id: "22222222-2222-4222-8222-222222222222",
+          roomNumber: "202",
+          floor: 2,
+          status: "occupied",
+        },
+      ],
+    }),
+  );
+  await page.goto("/admin");
+  const matrix = page.getByRole("region", { name: "ภาพรวมห้องพัก" });
+  await expect(
+    matrix.getByRole("button", { name: "101", exact: true }),
+  ).toBeVisible();
+  await matrix.getByRole("button", { name: "มีผู้เช่า", exact: true }).click();
+  await expect(
+    matrix.getByRole("button", { name: "101", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    matrix.getByRole("button", { name: "202", exact: true }),
+  ).toBeVisible();
+  await matrix.getByRole("searchbox", { name: "ค้นหาเลขห้อง" }).fill("101");
+  await expect(matrix.getByText("ไม่พบห้องที่ตรงกับการค้นหา")).toBeVisible();
+  await matrix.getByRole("button", { name: "ล้างตัวกรอง" }).click();
+  await expect(matrix.getByRole("searchbox")).toHaveValue("");
+  await expect(
+    matrix.getByRole("button", { name: "ทั้งหมด", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const target = matrix.getByRole("button", { name: "202", exact: true });
+  await target.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "รายละเอียด", exact: true }),
+  ).toContainText("ห้อง 202");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "รายละเอียด", exact: true }),
+  ).not.toBeVisible();
+  await expect(target).toBeFocused();
+});
+
+test("password visibility keeps the value and does not submit login", async ({
+  page,
+}) => {
+  await setup(page);
+  let submissions = 0;
+  await page.route("**/api/v1/auth/login", (route) => {
+    submissions++;
+    return route.fulfill({
+      status: 401,
+      json: { message: "ข้อมูลไม่ถูกต้อง" },
+    });
+  });
+  await page.goto("/login");
+  const password = page.getByLabel("รหัสผ่าน", { exact: true });
+  await page
+    .getByLabel("อีเมล", { exact: true })
+    .fill("preview@example.invalid");
+  await password.fill("synthetic-password");
+  await page.getByRole("button", { name: "แสดงรหัสผ่าน", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("synthetic-password");
+  await page.getByRole("button", { name: "ซ่อนรหัสผ่าน", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  expect(submissions).toBe(0);
+});
+
 for (const path of routes) {
   test(`page renders and fits viewport: ${path}`, async ({ page }, info) => {
     const errors: string[] = [];
@@ -346,8 +422,8 @@ test("login rejects wrong password with readable error and forgot/back works", a
     route.fulfill({ status: 401, json: { message: "Unauthorized" } }),
   );
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("wrong@example.invalid");
-  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await page.getByLabel("อีเมล", { exact: true }).fill("wrong@example.invalid");
+  await page.getByLabel("รหัสผ่าน", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
   await expect(page.getByRole("alert").first()).toContainText(
     "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
@@ -357,7 +433,7 @@ test("login rejects wrong password with readable error and forgot/back works", a
     page.getByText("หากคุณเป็นผู้เช่า", { exact: false }),
   ).toBeVisible();
   await page.getByRole("button", { name: "กลับเข้าสู่ระบบ" }).click();
-  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("อีเมล", { exact: true })).toBeVisible();
 });
 
 test("registration retry reuses the created account after contract failure", async ({
@@ -654,17 +730,18 @@ test("payment upload disables repeated submission and shows awaiting review", as
     return route.fulfill({ json: { ...invoice, payment: { status } } });
   });
   await page.goto(`/tenant/bills/${id}`);
-  await page
-    .getByLabel("เลือกไฟล์สลิป")
-    .setInputFiles({
-      name: "test.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
-        "base64",
-      ),
-    });
-  const upload = page.getByRole("button", { name: "ยืนยันการชำระเงิน", exact: true });
+  await page.getByLabel("เลือกไฟล์สลิป").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  const upload = page.getByRole("button", {
+    name: "ยืนยันการชำระเงิน",
+    exact: true,
+  });
   await upload.click();
   await expect(upload).toBeDisabled();
   expect(uploads).toBe(1);

@@ -32,6 +32,9 @@ export default function TenantLayout({
   return (
     // ครอบด้วย div เพื่อจัดการให้เมนูอยู่ล่างสุดเสมอถ้าเนื้อหาน้อย
     <div className="flex min-h-screen flex-col bg-gray-50 justify-center">
+      <a href="#main-content" className="ui-skip">
+        ข้ามไปเนื้อหา
+      </a>
       {/* ================= TOP NAVIGATION BAR (Desktop) ================= */}
       <header className="sticky top-0 z-40 hidden border-b border-gray-200 bg-white shadow-sm md:block">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -80,22 +83,22 @@ export default function TenantLayout({
             {/* Right: User Profile & Notification */}
             <div className="flex items-center gap-4">
               <Link href="/tenant/account">
-              <div className="flex cursor-pointer items-center gap-2 border-l border-gray-200 pl-4">
-                <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-sm font-bold text-indigo-600">
-                  {user.profile?.avatar?.url ? (
-                    <img
-                      src={user.profile.avatar.url}
-                      alt="avatar"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    user?.profile?.fullName?.charAt(0) || "U"
-                  )}
+                <div className="flex cursor-pointer items-center gap-2 border-l border-gray-200 pl-4">
+                  <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-sm font-bold text-indigo-600">
+                    {user.profile?.avatar?.url ? (
+                      <img
+                        src={user.profile.avatar.url}
+                        alt="avatar"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      user?.profile?.fullName?.charAt(0) || "U"
+                    )}
+                  </div>
+                  <span className="hidden max-w-40 truncate text-sm font-medium lg:block">
+                    {user?.profile?.fullName || user?.email || "บัญชีของฉัน"}
+                  </span>
                 </div>
-                <span className="hidden max-w-40 truncate text-sm font-medium lg:block">
-                  {user?.profile?.fullName || user?.email || "บัญชีของฉัน"}
-                </span>
-              </div>
               </Link>
             </div>
           </div>
@@ -104,7 +107,15 @@ export default function TenantLayout({
 
       {/* ================= MAIN CONTENT ================= */}
       {/* เผื่อพื้นที่ด้านล่าง (pb-24) ให้มือถือ เพื่อไม่ให้เมนูล่างบังเนื้อหา */}
-      <main className="min-w-0 flex-1 pb-24 md:pb-8">{children}</main>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-w-0 flex-1 pb-24 md:pb-8"
+      >
+        <div key={pathname} className="ui-enter">
+          {children}
+        </div>
+      </main>
 
       {/* ================= BOTTOM TAB BAR (Mobile) ================= */}
       <div className="fixed inset-x-0 bottom-0 z-50 md:hidden">
