@@ -2,109 +2,111 @@
 
 [![CI](https://github.com/313SAIKO/EasyApartment/actions/workflows/ci.yml/badge.svg)](https://github.com/313SAIKO/EasyApartment/actions/workflows/ci.yml)
 
-เว็บแอปจัดการอพาร์ตเมนต์ ตั้งแต่ห้องพักและสัญญาเช่า ไปจนถึงออกบิล ตรวจสลิป และรับเรื่องแจ้งซ่อม มีหน้าสำหรับผู้ดูแลและผู้เช่า รองรับการใช้งานบนคอมพิวเตอร์และมือถือ
+A full-stack apartment management application for managing rooms, rental contracts, monthly invoices, payment verification, and maintenance requests. It provides separate workspaces for administrators and tenants, with responsive layouts for desktop and mobile devices.
 
-โปรเจกต์นี้เริ่มจากงานกลุ่มระหว่างเรียน และนำมาพัฒนาต่อด้วยตนเองโดยได้รับความยินยอมจากทีม เพื่อฝึกพัฒนา Full Stack และใช้เป็นผลงานสมัครฝึกงาน
+The interface is currently in Thai, including date and currency formatting.
 
-[วิธีรัน Backend](backend/README.md) · [วิธีรัน Frontend](frontend/README.md) · [คู่มือเผยแพร่เดโม](docs/deployment.md) · [ผลทดสอบบน GitHub](https://github.com/313SAIKO/EasyApartment/actions/workflows/ci.yml)
+Originally developed as a student team project, EasyApartment is now maintained independently with the team's permission to build full-stack development experience and serve as an internship portfolio project.
 
-![ศูนย์งานวันนี้สำหรับผู้ดูแล EasyApartment](docs/screenshots/admin-dashboard.png)
+[Backend setup (Thai)](backend/README.md) · [Frontend setup (Thai)](frontend/README.md) · [Deployment guide (Thai)](docs/deployment.md) · [GitHub Actions](https://github.com/313SAIKO/EasyApartment/actions/workflows/ci.yml)
 
-*ภาพหน้าจอใช้บัญชีและข้อมูลทดสอบ เพื่อสาธิตดีไซน์และการใช้งาน ไม่ใช่ข้อมูลผู้เช่าจริง*
+![EasyApartment administrator dashboard with prioritized daily tasks](docs/screenshots/admin-dashboard.png)
 
-## ระบบทำอะไรได้บ้าง
+*Screenshots use synthetic accounts and test data to demonstrate the interface. They do not contain real tenant records.*
 
-| ผู้ใช้งาน | ฟีเจอร์หลัก |
+## Features
+
+| Role | Capabilities |
 | --- | --- |
-| ผู้ดูแล | ดูภาพรวมห้องพัก ลงทะเบียนผู้เช่า จัดการสัญญา ออกบิลค่าน้ำ–ค่าไฟ ตรวจสลิป จัดการแจ้งซ่อม และส่งออกรายงาน CSV |
-| ผู้เช่า | ดูสัญญาและบิลของตนเอง ส่งสลิป แจ้งซ่อม แก้ไขข้อมูลส่วนตัว และเปลี่ยนรหัสผ่าน |
+| Administrator | View room availability, register tenants, manage contracts, issue rent and utility invoices, review payment receipts, manage maintenance requests, and export CSV reports. |
+| Tenant | View personal contracts and invoices, upload proof of payment, report maintenance issues, update profile information, and change passwords. |
 
-หน้าผู้ดูแลมี “ศูนย์งานวันนี้” สำหรับตรวจสลิป ติดตามงานซ่อม และเริ่มออกบิล พร้อมค้นหา/กรองห้องตามชั้นและสถานะ ส่วนหน้าผู้เช่าแสดงบิลล่าสุด ขั้นตอนชำระเงิน และเมนูหลัก 4 รายการบนมือถือ
+The administrator dashboard brings payment reviews, maintenance requests, and invoice creation into one workspace. Rooms can be searched and filtered by floor and status. The tenant dashboard highlights the latest invoice and payment progress, with four primary navigation items on mobile.
 
 <details>
-<summary>ดูหน้าเข้าสู่ระบบและหน้าผู้เช่า</summary>
+<summary>View the sign-in page and tenant workspace</summary>
 
-![หน้าเข้าสู่ระบบ EasyApartment](docs/screenshots/login.png)
+![EasyApartment sign-in page](docs/screenshots/login.png)
 
-![ภาพรวมสำหรับผู้เช่า](docs/screenshots/tenant-dashboard.png)
+![Tenant dashboard with the latest invoice and payment progress](docs/screenshots/tenant-dashboard.png)
 
-<img src="docs/screenshots/tenant-mobile.png" alt="หน้าผู้เช่าบนมือถือพร้อมเมนูด้านล่าง" width="320" />
+<img src="docs/screenshots/tenant-mobile.png" alt="Tenant workspace on mobile with bottom navigation" width="320" />
 
 </details>
 
-## สิ่งที่พัฒนาต่อจากงานเดิม
+## Improvements to the original project
 
-- เปลี่ยนฐานข้อมูลจาก MongoDB เป็น **PostgreSQL + Prisma** พร้อม migrations และข้อมูลสาธิต
-- ปรับสิทธิ์ Backend ให้ตรวจบทบาทและเจ้าของข้อมูล ผู้เช่าเข้าถึงได้เฉพาะข้อมูลของตนเอง
-- ปรับระบบ session ให้ logout และเปลี่ยนรหัสผ่านแล้วเพิกถอน token เดิม รวมถึงหมุน refresh token
-- ดูแลความสอดคล้องของห้อง สัญญา และบิล เช่น ป้องกันสัญญาใช้งานซ้อนกัน และคืนเลขมิเตอร์เมื่อลบบิลล่าสุด
-- ออกแบบหน้าจอใหม่ด้วยการ์ดงานและสีสถานะที่อ่านง่าย รองรับคีย์บอร์ด มือถือ การลดการเคลื่อนไหว และสถานะไม่มีข้อมูล/ผิดพลาด/ลองใหม่
-- เพิ่ม automated tests และ **GitHub Actions** ให้ build และทดสอบเมื่อ push หรือเปิด Pull Request
-- ติดตั้ง **UI UX Pro Max** พร้อมเครื่องมือค้นหาคำแนะนำ และปรับแนวทางให้ตรงกับโปรเจกต์ ดู [แผนที่สกิล](docs/agent-skills.md) และ [ระบบดีไซน์](design-system/easyapartment/MASTER.md)
+- Migrated persistence from MongoDB to **PostgreSQL and Prisma**, with SQL migrations and demo seed data.
+- Added role-based authorization and ownership checks so tenants can access only their own records.
+- Implemented session revocation on logout and password changes, together with refresh token rotation.
+- Improved consistency across rooms, contracts, and invoices, including preventing multiple active contracts for one room and restoring meter readings when the latest eligible invoice is deleted.
+- Redesigned the interface with task-focused cards, clear status indicators, keyboard support, responsive layouts, reduced-motion support, and loading, empty, error, and retry states.
+- Added automated tests and **GitHub Actions** builds and checks for pushes and pull requests.
+- Installed **UI UX Pro Max** with its local guidance search tools and adapted its recommendations to the project. See the [skill guide](docs/agent-skills.md) and [design system](design-system/easyapartment/MASTER.md), both currently documented in Thai.
 
-## เทคโนโลยี
+## Technology stack
 
-| ส่วน | เครื่องมือ |
+| Layer | Technologies |
 | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
 | Backend | NestJS, TypeScript, JWT, Argon2 |
-| ฐานข้อมูล | PostgreSQL 18, Prisma |
-| รูปภาพ | Cloudinary |
-| ทดสอบและ CI | Jest, Supertest, Playwright, GitHub Actions |
+| Database | PostgreSQL 18, Prisma |
+| Image storage | Cloudinary |
+| Testing and CI | Jest, Supertest, Playwright, GitHub Actions |
 
 <a id="local-setup"></a>
 
-## เริ่มใช้งานในเครื่อง
+## Local setup
 
-เตรียม **Node.js 24**, npm และ **PostgreSQL 18** แล้วทำตามลำดับนี้:
+Requirements: **Node.js 24**, npm, and **PostgreSQL 18**.
 
-1. สร้างฐานข้อมูลว่างชื่อ `easyapartment_dev`
-2. ทำตาม [คู่มือ Backend](backend/README.md) เพื่อตั้งค่า `.env`, ใช้ migrations, สร้างข้อมูลสาธิต และเปิด API
-3. ทำตาม [คู่มือ Frontend](frontend/README.md) เพื่อตั้งค่า API URL และเปิดหน้าเว็บ
-4. เปิด [http://localhost:3001](http://localhost:3001)
+1. Create an empty PostgreSQL database named `easyapartment_dev`.
+2. Follow the [backend setup guide](backend/README.md) to configure `.env`, apply migrations, create demo data, and start the API.
+3. Follow the [frontend setup guide](frontend/README.md) to configure the API URL and start the application.
+4. Open [http://localhost:3001](http://localhost:3001).
 
-บัญชีสาธิตใช้รหัสผ่านเริ่มต้นจาก `SEED_PASSWORD` ที่ตั้งไว้ใน `backend/.env`:
+Demo accounts use the initial password configured through `SEED_PASSWORD` in your untracked `backend/.env` file:
 
-| บัญชี | ใช้ทดลอง |
+| Account | Demo scenario |
 | --- | --- |
-| `admin@example.test` | หน้าผู้ดูแล |
-| `tenant1@example.test` | ผู้เช่าห้อง DEMO-101 พร้อมสัญญา บิลเดือนพฤศจิกายน 2026 และรายการแจ้งซ่อม |
-| `tenant2@example.test` | ผู้เช่าที่ยังไม่มีสัญญา |
+| `admin@example.test` | Administrator workspace. |
+| `tenant1@example.test` | Tenant in DEMO-101, with a contract, a November 2026 invoice, and a maintenance request. |
+| `tenant2@example.test` | Tenant without an active contract. |
 
-มีห้องว่าง **DEMO-102** สำหรับทดลองลงทะเบียนผู้เช่า การ seed ซ้ำจะเก็บข้อมูลและรหัสผ่านเดิมไว้
+**DEMO-102** is available for trying tenant registration. Running the seed again preserves existing records and passwords.
 
-## ลองสาธิตตามลำดับนี้
+## Suggested walkthrough
 
-1. เข้าบัญชีผู้ดูแล ดูภาพรวมห้อง และเปิดรายละเอียดห้อง
-2. ลงทะเบียนผู้เช่าในห้องว่าง พร้อมสร้างสัญญาและรับรหัสผ่านชั่วคราว
-3. ออกบิลโดยกรอกเลขมิเตอร์ล่าสุด แล้วเข้าบัญชีผู้เช่าเพื่อดูบิล
-4. ส่งสลิปจากบัญชีผู้เช่า แล้วกลับมาบัญชีผู้ดูแลเพื่อตรวจสอบ **ขั้นตอนอัปโหลดต้องตั้งค่า Cloudinary**
-5. ทดลองแจ้งซ่อม อัปเดตสถานะงาน และดาวน์โหลดรายงาน CSV
+1. Sign in as an administrator, review the room overview, and open a room's details.
+2. Register a tenant in an available room, create a contract, and retrieve the temporary password.
+3. Issue an invoice using the latest meter readings, then sign in as the tenant to view it.
+4. Upload a bank transfer receipt as the tenant, then return to the administrator workspace to verify the payment. **Uploading images requires Cloudinary configuration.**
+5. Submit a maintenance request, update its status as an administrator, and download a CSV report.
 
-## การตรวจคุณภาพ
+## Testing and CI
 
-CI รันบน Ubuntu และ Node.js 24 แยกเป็นสามงาน:
+GitHub Actions runs three jobs on Ubuntu with Node.js 24:
 
-- **Project skills:** ตรวจชื่อ การเชื่อมคู่มือ ต้นทางที่ผูก commit และความครบของไฟล์สกิล
-- **Backend:** build, unit tests, ตรวจสิทธิ์ API และ integration tests กับ PostgreSQL 18 ที่สร้างใหม่ในแต่ละรอบ
-- **Frontend:** build และทดสอบหน้าเว็บด้วย Chromium ทั้งขนาดคอมพิวเตอร์ มือถือ และขนาดแท็บเล็ตที่กำหนด พร้อมรายงานและภาพหน้าจอ
+- **Project skills:** validates skill names, documentation links, pinned sources, and bundle integrity.
+- **Backend:** builds the API, runs unit and access-control tests, and verifies application workflows against a fresh PostgreSQL 18 database.
+- **Frontend:** checks hosted startup configuration, builds the application, and runs Chromium tests at desktop, mobile, and selected tablet sizes, with reports and screenshots.
 
-ดูสถานะได้จาก badge ด้านบน และดูคำสั่งทดสอบใน [Backend](backend/README.md#testing) / [Frontend](frontend/README.md#testing)
+The badge above links to the latest workflow results. Test commands are documented in the [backend](backend/README.md#testing) and [frontend](frontend/README.md#testing) guides.
 
-UI tests ใช้ API จำลอง ส่วน integration tests ใช้ PostgreSQL จริง โดยจำลอง Cloudinary และ rate limiter จึงยังไม่ยืนยันการอัปโหลดกับบริการ Cloudinary จริง
+UI tests use mocked APIs. Backend integration tests use a real PostgreSQL database but mock Cloudinary and the rate limiter. These checks do not verify uploads to the live Cloudinary service.
 
-## เผยแพร่เดโมออนไลน์
+## Online deployment
 
-ทำตาม [คู่มือเผยแพร่เดโม](docs/deployment.md) เพื่อเตรียม Frontend, API และ PostgreSQL ให้ใช้เวอร์ชันเดียวกัน ตั้ง API URL ก่อน build Frontend และกำหนด origin ของเว็บใน Backend ใช้ข้อมูลสาธิตแยกจากข้อมูลใช้งานจริง และตรวจ workflow หลังเผยแพร่อีกครั้ง
+The [deployment guide](docs/deployment.md) describes how to deploy the frontend, API, and PostgreSQL database together. Configure the API URL before building the frontend and allow the frontend's origin in the backend. Use a dedicated demo database and verify the deployed workflows after publication.
 
-## ขอบเขตของเวอร์ชันสาธิต
+## Demo limitations
 
-- ใช้ข้อมูลทดสอบในฐานข้อมูลใหม่ ไม่ย้ายข้อมูล MongoDB เดิม
-- การชำระเงินเป็นการส่งสลิปให้ผู้ดูแลตรวจสอบ ยังไม่เชื่อม payment gateway
-- QR และข้อมูลธนาคารบนหน้าบิลยังเป็นข้อมูลสาธิต ไม่ใช่ช่องทางโอนเงินจริง
-- การลืมรหัสผ่านใช้ผู้ดูแลตรวจสอบตัวตนและสร้างรหัสผ่านชั่วคราว ยังไม่มีอีเมลรีเซ็ตอัตโนมัติ
-- การลบ avatar เอารูปออกจากโปรไฟล์ ส่วนการตรวจเจ้าของไฟล์บน Cloudinary และล้างไฟล์เก่ายังเป็นงานต่อยอด
+- Demo data is created in a fresh database; migration of the original MongoDB records is outside the current scope.
+- Payments are verified manually from uploaded bank transfer receipts. The application is not integrated with a payment gateway.
+- The QR code and bank details on invoice pages are for demonstration only and must not be used to transfer real funds.
+- Password recovery relies on an administrator verifying the tenant's identity and issuing a temporary password. Automated password-reset emails are not available.
+- Removing an avatar clears the profile reference. Ownership tracking for Cloudinary files and cleanup of unused images remain areas for further development.
 
-## ที่มาและเครดิต
+## Credits
 
-พัฒนาต่อโดย [313SAIKO](https://github.com/313SAIKO) จากงานกลุ่มของ **EasyProperty Team** โดยได้รับความยินยอมจากทีม เครดิตของงานต้นฉบับและประวัติการร่วมพัฒนาอยู่ที่ [repository ต้นฉบับ](https://github.com/kam345678/EasyApartment)
+Independently maintained by [313SAIKO](https://github.com/313SAIKO), with permission from the **EasyProperty Team**. The project originated as a team assignment; original contributor credits and development history are available in the [upstream repository](https://github.com/kam345678/EasyApartment).
