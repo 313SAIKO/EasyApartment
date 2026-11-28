@@ -37,13 +37,19 @@ def validate():
         if hashlib.sha256(raw).hexdigest() != item["local_sha256"]:
             raise ValueError(f"Local hash changed; review and update lock: {name}")
         content = raw.decode("utf-8").replace("\r\n", "\n")
-        # Deliberately accept only our simple name/description YAML subset.
+        # Accept plain descriptions and JSON-compatible quoted YAML scalars only.
         match = re.match(r"\A---\nname: ([a-z0-9-]+)\ndescription: ([^\n]+)\n---\n", content)
         if not match or match[1] != name:
             raise ValueError(f"Invalid frontmatter: {name}")
         description = match[2]
-        if len(description) > 1024 or any(c in description for c in "<>:{}[]#\""):
-            raise ValueError(f"Description must be a plain YAML scalar: {name}")
+        if description.startswith('"'):
+            description = json.loads(description)
+            if not isinstance(description, str):
+                raise ValueError(f"Description must be a string: {name}")
+        elif any(c in description for c in "<>:{}[]#\""):
+            raise ValueError(f"Description must be a plain or JSON-quoted YAML scalar: {name}")
+        if not description.strip() or len(description) > 1024 or "\n" in description:
+            raise ValueError(f"Invalid description: {name}")
         if "TODO" in content or len(content.splitlines()) > 500:
             raise ValueError(f"Unfinished or oversized skill: {name}")
         source = item["source"]
@@ -59,6 +65,23 @@ def validate():
             raise ValueError(f"Invalid source provenance: {name}")
         if f"../{expected}" not in guide:
             raise ValueError(f"Skill missing from routing guide: {name}")
+        bundle = item.get("bundle_sha256")
+        if bundle is not None:
+            if not isinstance(bundle, dict) or not bundle:
+                raise ValueError(f"Empty or invalid bundle manifest: {name}")
+            base = path.parent
+            actual = {p.relative_to(base).as_posix() for p in base.rglob("*")
+                      if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"}
+            if set(bundle) != actual:
+                raise ValueError(f"Bundle files changed; review and update lock: {name}")
+            for relative, digest in bundle.items():
+                if not isinstance(relative, str) or "\\" in relative:
+                    raise ValueError(f"Invalid bundle path: {name}")
+                member = (base / relative).resolve()
+                if not member.is_relative_to(base.resolve()) or not member.is_file():
+                    raise ValueError(f"Bundle path outside skill or missing: {name}/{relative}")
+                if not re.fullmatch(r"[a-f0-9]{64}", digest) or hashlib.sha256(member.read_bytes()).hexdigest() != digest:
+                    raise ValueError(f"Bundle hash changed; review and update lock: {name}/{relative}")
     for path in [ROOT / "docs/agent-skills.md", ROOT / "AGENTS.md", *sorted((ROOT / ".agents/skills").glob("*/SKILL.md"))]:
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if "://" in target or target.startswith("#"):

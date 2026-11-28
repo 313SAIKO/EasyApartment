@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { CircleCheck, CircleX, Info } from "lucide-react";
 
 type ModalProps = {
   open: boolean;
@@ -38,7 +39,8 @@ export default function ModalAlert({
     }
   }, [autoClose, open, duration, onClose, busy]);
 
-  const icon = type === "success" ? "✅" : type === "error" ? "❌" : "ℹ️";
+  const Icon =
+    type === "success" ? CircleCheck : type === "error" ? CircleX : Info;
 
   // ── Icon ring & accent colours ──────────────────────────────────────────────
   const iconRing =
@@ -47,22 +49,6 @@ export default function ModalAlert({
       : type === "error"
         ? "bg-red-50 ring-4 ring-red-100"
         : "bg-blue-50 ring-4 ring-blue-100";
-
-  // ── Confirm button ───────────────────────────────────────────────────────────
-  const confirmBtn =
-    type === "success"
-      ? "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200"
-      : type === "error"
-        ? "bg-red-500 hover:bg-red-600 shadow-red-200"
-        : "bg-blue-500 hover:bg-blue-600 shadow-blue-200";
-
-  // ── Close button ─────────────────────────────────────────────────────────────
-  const closeBtn =
-    type === "success"
-      ? "bg-green-500 hover:bg-green-600 shadow-green-200"
-      : type === "error"
-        ? "bg-red-500 hover:bg-red-600 shadow-red-200"
-        : "bg-blue-500 hover:bg-blue-600 shadow-blue-200";
 
   // ── Top accent bar ────────────────────────────────────────────────────────────
   const accentBar =
@@ -92,7 +78,17 @@ export default function ModalAlert({
           <div
             className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full text-3xl ${iconRing}`}
           >
-            {icon}
+            <Icon
+              aria-hidden="true"
+              size={30}
+              className={
+                type === "success"
+                  ? "text-emerald-700"
+                  : type === "error"
+                    ? "text-rose-700"
+                    : "text-blue-700"
+              }
+            />
           </div>
 
           {/* Title */}
@@ -106,7 +102,7 @@ export default function ModalAlert({
           </h2>
 
           {/* Message */}
-          <p className="mb-6 whitespace-pre-line break-words text-sm leading-relaxed text-gray-500">
+          <p className="mb-6 whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">
             {message}
           </p>
 
@@ -126,7 +122,7 @@ export default function ModalAlert({
                     setBusy(false);
                   }
                 }}
-                className={`w-full rounded-xl py-2.5 text-sm font-semibold text-white shadow-lg transition-all duration-150 active:scale-95 ${confirmBtn}`}
+                className="ea-btn ea-btn-primary w-full"
               >
                 {busy ? "กำลังดำเนินการ..." : "ยืนยัน"}
               </button>
@@ -134,7 +130,7 @@ export default function ModalAlert({
             <button
               disabled={busy}
               onClick={onClose}
-              className={`w-full rounded-xl py-2.5 text-sm font-semibold text-white shadow-lg transition-all duration-150 active:scale-95 ${closeBtn}`}
+              className={`ea-btn w-full ${onConfirm ? "ea-btn-secondary" : "ea-btn-primary"}`}
             >
               ปิด
             </button>

@@ -1,4 +1,5 @@
 "use client";
+import { CircleAlert, Info, RotateCcw } from "lucide-react";
 export default function PageState({
   message,
   error = false,
@@ -11,16 +12,21 @@ export default function PageState({
   return (
     <div
       role={error ? "alert" : "status"}
-      className={`my-4 rounded-xl border p-5 text-center ${error ? "border-red-200 bg-red-50 text-red-800" : "border-slate-200 bg-white text-slate-600"}`}
+      className={`my-4 flex flex-col items-center gap-3 rounded-2xl border p-6 text-center ${error ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-white text-slate-600"}`}
     >
-      <p>{message}</p>
+      {error ? (
+        <CircleAlert aria-hidden="true" size={24} />
+      ) : (
+        <Info aria-hidden="true" size={24} className="text-slate-400" />
+      )}
+      <p className="text-sm leading-6">{message}</p>
       {error && (
         <button
           type="button"
           onClick={retry ?? (() => window.location.reload())}
-          className="mt-3 rounded-lg border border-current px-4 py-2"
+          className="ea-btn ea-btn-secondary"
         >
-          ลองใหม่
+          <RotateCcw aria-hidden="true" size={16} /> ลองใหม่
         </button>
       )}
     </div>

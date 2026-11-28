@@ -1,7 +1,5 @@
 "use client";
-
 import Link from "next/link";
-
 import {
   Home,
   Calendar,
@@ -11,75 +9,124 @@ import {
   Building2,
   UserPlus,
   CreditCard,
+  KeyRound,
+  ArrowUpRight,
 } from "lucide-react";
 
-const items = [
-  { href: "/admin", label: "Dashboard", icon: Home },
-  { href: "/admin/Contracts", label: "Contracts", icon: Calendar },
-  { href: "/admin/Invoices", label: "Invoices", icon: FileText },
-  { href: "/admin/Register", label: "ลงทะเบียนผู้เช่า", icon: UserPlus },
-  { href: "/admin/maintenance", label: "Maintenance", icon: Wrench },
-  { href: "/admin/billing", label: "Billing", icon: CreditCard },
-  { href: "/admin/reports", label: "Reports", icon: BarChart2 },
-  { href: "/admin/account-recovery", label: "กู้บัญชีผู้เช่า", icon: UserPlus },
+const groups = [
+  {
+    title: "พื้นที่ทำงาน",
+    items: [
+      { href: "/admin", label: "ศูนย์งานวันนี้", icon: Home },
+      { href: "/admin/Contracts", label: "สัญญาและผู้เช่า", icon: Calendar },
+      { href: "/admin/Register", label: "เพิ่มผู้เช่าใหม่", icon: UserPlus },
+      { href: "/admin/maintenance", label: "งานแจ้งซ่อม", icon: Wrench },
+    ],
+  },
+  {
+    title: "การเงิน",
+    items: [
+      { href: "/admin/Invoices", label: "บิลและการชำระเงิน", icon: FileText },
+      { href: "/admin/billing", label: "ออกบิลรายเดือน", icon: CreditCard },
+      { href: "/admin/reports", label: "รายงานและรายรับ", icon: BarChart2 },
+    ],
+  },
+  {
+    title: "ดูแลบัญชี",
+    items: [
+      {
+        href: "/admin/account-recovery",
+        label: "กู้บัญชีผู้เช่า",
+        icon: KeyRound,
+      },
+    ],
+  },
 ];
-
-interface SidebarProps {
-  pathname: string;
-}
-
-export default function Sidebar({ pathname }: SidebarProps) {
+export default function Sidebar({ pathname }: { pathname: string }) {
   return (
-    <aside className="w-full bg-slate-900 text-slate-100 flex flex-col p-3 lg:w-64 lg:h-full lg:p-5 shrink-0">
-      <div className="hidden lg:block mb-8">
-        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/20">
-          <Building2 aria-hidden="true" size={24} />
-        </div>
-        <div className="text-white text-xl font-bold tracking-tight">
-          EasyApartment
-        </div>
-        <div className="text-sm text-slate-400 mt-1">
-          พื้นที่จัดการอพาร์ตเมนต์
+    <aside className="flex w-full shrink-0 flex-col border-b border-[#e7e7f2] bg-white p-3 lg:h-full lg:w-64 lg:border-r lg:border-b-0 lg:px-5 lg:py-7">
+      <Link
+        href="/admin"
+        className="mb-7 hidden items-center gap-3 rounded-xl lg:flex"
+      >
+        <span className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-[#5653ec] text-white shadow-[0_6px_14px_#5653ec25]">
+          <Building2 size={25} aria-hidden="true" />
+        </span>
+        <span>
+          <span className="block text-lg font-bold tracking-tight text-[#252a63]">
+            EasyApartment<span className="text-[#ee9664]">.</span>
+          </span>
+          <span className="mt-0.5 block text-xs text-[#73758c]">
+            พื้นที่ดูแลอพาร์ตเมนต์
+          </span>
+        </span>
+      </Link>
+      <div className="mb-7 hidden items-center gap-3 rounded-2xl border border-[#e9e8f5] bg-[#f7f7fc] p-3 lg:flex">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#5653ec]">
+          <Building2 size={18} aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-sm font-semibold text-[#343759]">
+            จัดการอพาร์ตเมนต์
+          </p>
+          <p className="mt-1 text-xs text-slate-500">พื้นที่สำหรับผู้ดูแล</p>
         </div>
       </div>
-
-      <p className="mb-1 text-right text-xs text-slate-300 lg:hidden">
-        เลื่อนเพื่อดูเมนูทั้งหมด →
-      </p>
       <nav
         aria-label="เมนูผู้ดูแล"
-        className="flex gap-1 overflow-x-auto lg:flex-1 lg:block lg:space-y-1"
+        className="flex gap-1 overflow-x-auto lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-6 lg:overflow-y-auto"
       >
-        {items.map((it) => {
-          const Icon = it.icon;
-
-          // --- Logic Fix: Dashboard จะ active เฉพาะตอนอยู่หน้า /admin เท่านั้น ---
-          const active =
-            it.href === "/admin"
-              ? pathname === "/admin"
-              : pathname === it.href || pathname?.startsWith(it.href + "/");
-
-          return (
-            <Link
-              key={it.href}
-              href={it.href}
-              aria-current={active ? "page" : undefined}
-              className={`group flex shrink-0 items-center gap-3 px-3 py-3 rounded-xl border transition-colors duration-200 ${
-                active
-                  ? "bg-blue-500/15 border-blue-400/30 text-blue-200"
-                  : "border-transparent text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              <Icon aria-hidden="true" className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-medium">{it.label}</span>
-            </Link>
-          );
-        })}
+        {groups.map((group) => (
+          <div key={group.title} className="flex shrink-0 gap-1 lg:block">
+            <p className="mb-2 hidden px-3 text-xs font-medium text-[#6d7089] lg:block">
+              {group.title}
+            </p>
+            <div className="flex gap-1 lg:block lg:space-y-1">
+              {group.items.map(({ href, label, icon: Icon }) => {
+                const active =
+                  href === "/admin"
+                    ? pathname === href
+                    : pathname === href || pathname.startsWith(href + "/");
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={`group flex min-h-12 shrink-0 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${active ? "bg-[#eeedff] text-[#5145d4]" : "text-[#6a6d87] hover:bg-[#f6f5ff] hover:text-[#5145d4]"}`}
+                  >
+                    <Icon size={19} aria-hidden="true" className="shrink-0" />
+                    <span>{label}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#5653ec] lg:block"
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
-
-      <div className="hidden lg:block mt-6 text-xs text-slate-400">
-        © 2026 EasyApartment
-      </div>
+      <Link
+        href="/admin/reports"
+        className="mt-6 hidden rounded-2xl bg-[#f1f0ff] p-4 lg:block"
+      >
+        <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#6255dc]">
+          <BarChart2 size={18} aria-hidden="true" />
+        </span>
+        <span className="block text-sm font-semibold text-[#39356a]">
+          มองเห็นทุกความเคลื่อนไหว
+        </span>
+        <span className="mt-2 flex items-center gap-2 text-xs leading-5 text-[#666388]">
+          ดูรายรับและยอดคงค้าง
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </span>
+      </Link>
+      <p className="mt-5 hidden px-2 text-xs text-[#6d7089] lg:block">
+        EasyApartment · พื้นที่ของคุณ
+      </p>
     </aside>
   );
 }

@@ -5,6 +5,13 @@
   --ui-brand: #2563eb;
   --ui-ink: #0f172a;
   --ui-line: #e2e8f0;
+  --ea-surface: #ffffff;
+  --ea-canvas: #f6f6fa;
+  --ea-ink: #252a4d;
+  --ea-muted: #626780;
+  --ea-brand: #5653ec;
+  --ea-brand-soft: #eeedff;
+  --ea-border: #e4e5f0;
 }
 
 html,
@@ -24,6 +31,9 @@ button:disabled {
 :where(button, a, input, select, textarea):focus-visible {
   outline: 3px solid #2563eb;
   outline-offset: 3px;
+}
+.ea-on-dark :where(button, a, input, select, textarea):focus-visible {
+  outline-color: #ffcf8d;
 }
 input,
 select,
@@ -150,5 +160,286 @@ textarea {
   select,
   textarea {
     font-size: 16px;
+  }
+}
+
+/* EasyApartment application system — UI UX Pro Max, adapted for Thai workflows. */
+@theme inline {
+  --font-sans: "Leelawadee UI", "Tahoma", "Segoe UI", sans-serif;
+}
+body {
+  background: var(--ea-canvas);
+  color: var(--ea-ink);
+  font-family: var(--font-sans);
+}
+@layer components {
+  .ea-page {
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .ea-page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .ea-page-header h1 {
+    font-size: clamp(1.65rem, 2.4vw, 2.125rem);
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: -0.025em;
+    color: var(--ea-ink);
+  }
+  .ea-eyebrow {
+    display: inline-flex;
+    padding: 5px 10px;
+    background: var(--ea-brand-soft);
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ea-brand);
+    margin-bottom: 12px;
+  }
+  .ea-page-description {
+    color: var(--ea-muted);
+    font-size: 0.875rem;
+    line-height: 1.75;
+    margin-top: 6px;
+    max-width: 70ch;
+  }
+  .ea-header-action {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ea-panel {
+    background: var(--ea-surface);
+    border: 1px solid var(--ea-border);
+    border-radius: 22px;
+    padding: 24px;
+    box-shadow: 0 4px 20px #29265203;
+    min-width: 0;
+  }
+  .ea-section-title {
+    font-size: 1rem;
+    font-weight: 650;
+    color: var(--ea-ink);
+    margin-bottom: 16px;
+  }
+  .ea-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ea-ink);
+    margin-bottom: 8px;
+  }
+  .ea-field {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    border: 1px solid #bdcadd;
+    border-radius: 10px;
+    padding: 11px 13px;
+    background: var(--ea-surface);
+    color: var(--ea-ink);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .ea-field::placeholder {
+    color: #68778c;
+  }
+  .ea-field:focus {
+    border-color: var(--ea-brand);
+    box-shadow: 0 0 0 3px #245bd114;
+  }
+  .ea-field:disabled {
+    background: #f1f4f8;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+  .ea-help {
+    font-size: 0.75rem;
+    line-height: 1.7;
+    color: var(--ea-muted);
+    margin-top: 6px;
+  }
+  .ea-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      background-color 160ms,
+      border-color 160ms,
+      box-shadow 160ms;
+  }
+  .ea-btn svg {
+    flex-shrink: 0;
+  }
+  .ea-btn-primary {
+    background: var(--ea-brand);
+    color: white;
+  }
+  .ea-btn-primary:hover:not(:disabled) {
+    background: #4540ca;
+    box-shadow: 0 3px 8px #245bd121;
+  }
+  .ea-btn-secondary {
+    background: white;
+    color: #334b70;
+    border-color: #cbd6e6;
+  }
+  .ea-btn-secondary:hover:not(:disabled) {
+    background: var(--ea-brand-soft);
+    border-color: #9ab3dd;
+  }
+  .ea-btn-danger {
+    background: #fff1f2;
+    color: #a51f36;
+    border-color: #fecdd3;
+  }
+  .ea-btn-danger:hover:not(:disabled) {
+    background: #ffe4e6;
+  }
+  .ea-btn-ghost {
+    color: var(--ea-brand);
+    background: transparent;
+  }
+  .ea-btn-ghost:hover:not(:disabled) {
+    background: var(--ea-brand-soft);
+  }
+  .ea-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .ea-filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .ea-filter-bar > .ea-field {
+    width: auto;
+    flex: 1 1 180px;
+  }
+  .ea-table {
+    width: 100%;
+    text-align: left;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+  }
+  .ea-table th {
+    padding: 14px 16px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475b77;
+    background: #f5f7fb;
+    border-bottom: 1px solid var(--ea-border);
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 16px;
+    color: var(--ea-ink);
+    border-bottom: 1px solid #edf1f6;
+    vertical-align: middle;
+  }
+  .ea-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .ea-table tbody tr:hover {
+    background: #f8faff;
+  }
+  .ea-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.6;
+    border: 1px solid transparent;
+  }
+  .ea-badge svg {
+    flex-shrink: 0;
+  }
+  .ea-badge span {
+    overflow-wrap: anywhere;
+  }
+  .ea-badge-success {
+    color: #166347;
+    background: #eaf7f0;
+    border-color: #c6e9d6;
+  }
+  .ea-badge-warning {
+    color: #80510c;
+    background: #fff6e4;
+    border-color: #f6e0af;
+  }
+  .ea-badge-danger {
+    color: #a51f36;
+    background: #fff0f2;
+    border-color: #f8cdd5;
+  }
+  .ea-badge-info {
+    color: #2455a4;
+    background: #edf3ff;
+    border-color: #cfddf6;
+  }
+  .ea-badge-neutral {
+    color: #506079;
+    background: #f0f3f8;
+    border-color: #dce4ef;
+  }
+  .ea-amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  @media (max-width: 640px) {
+    .ea-page {
+      gap: 20px;
+    }
+    .ea-panel {
+      padding: 18px;
+      border-radius: 16px;
+    }
+    .ea-form-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+    .ea-page-header {
+      gap: 14px;
+    }
+    .ea-header-action {
+      width: 100%;
+    }
+    .ea-field {
+      font-size: 16px;
+    }
+    .ea-table th,
+    .ea-table td {
+      padding: 12px;
+    }
   }
 }

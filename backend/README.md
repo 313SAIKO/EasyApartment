@@ -2,7 +2,7 @@
 
 API สำหรับผู้ดูแลและผู้เช่า พัฒนาด้วย NestJS, PostgreSQL และ Prisma
 
-[กลับหน้าหลัก](../README.md) · [คู่มือ Frontend](../frontend/README.md)
+[กลับหน้าหลัก](../README.md) · [คู่มือ Frontend](../frontend/README.md) · [คู่มือเผยแพร่เดโม](../docs/deployment.md)
 
 ## ติดตั้งและรัน
 
@@ -24,6 +24,9 @@ npm ci
 | `JWT_REFRESH_SECRET` | สุ่ม secret อีกค่าหนึ่งสำหรับ refresh token |
 | `SEED_PASSWORD` | รหัสผ่านบัญชีสาธิตอย่างน้อย 12 ตัวอักษร |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | จำเป็นเมื่อต้องการอัปโหลดรูปจริง |
+| `CORS_ORIGINS` | origin ของ Frontend คั่นด้วย comma; ค่าเริ่มต้นรับ `http://localhost:3001` และ `http://127.0.0.1:3001` |
+| `PORT` | พอร์ต API; ค่าเริ่มต้น 3000 หรือค่าที่โฮสต์กำหนด |
+| `HOST` | ที่อยู่สำหรับรับการเชื่อมต่อ เช่น `127.0.0.1` ในเครื่อง หรือ `0.0.0.0` บนโฮสต์ |
 
 สร้าง secret ด้วยคำสั่งนี้ รันสองครั้งเพื่อให้ได้คนละค่า แล้วใส่ใน `.env` ของเครื่อง:
 
@@ -42,7 +45,7 @@ npm run db:seed
 npm run start:dev
 ```
 
-API เปิดที่ [http://localhost:3000/api/v1](http://localhost:3000/api/v1) ส่วน CORS ตั้งให้รับ Frontend จาก `http://localhost:3001`
+API เปิดที่ [http://localhost:3000/api/v1](http://localhost:3000/api/v1) ค่าเริ่มต้นของ CORS รับ Frontend จาก `http://localhost:3001` และ `http://127.0.0.1:3001` ตรวจการตอบสนองของ API ได้ที่ [GET /api/v1/health](http://localhost:3000/api/v1/health)
 
 Seed ทำงานเฉพาะฐานข้อมูล `easyapartment_dev` สร้างบัญชีและห้องตาม [รายการข้อมูลสาธิต](../README.md#local-setup) การรันซ้ำจะไม่เปลี่ยนรหัสผ่านหรือเขียนทับข้อมูลเดิม
 
@@ -63,6 +66,8 @@ npm run test:e2e
 | `npm run test:e2e` | Build และตรวจ workflow กับ PostgreSQL จริง ตั้งแต่ login, session, สิทธิ์, ห้อง, สัญญา, บิล, มิเตอร์, แจ้งซ่อม ไปจนถึงรายงาน |
 
 Integration tests สร้างข้อมูลที่ระบุได้เฉพาะรอบทดสอบและลบเฉพาะข้อมูลนั้น ใช้ได้กับ `easyapartment_dev` เท่านั้น โดยจำลอง Cloudinary และ rate limiter จึงไม่ได้ทดสอบบริการอัปโหลดภายนอกหรือการจำกัดจำนวนคำขอจริง
+
+การผ่านชุดนี้ไม่ได้ยืนยัน flow จากเบราว์เซอร์ถึงบริการทั้งหมด ต้องตรวจการเข้าสู่ระบบ การส่งสลิป และการแสดงผลหลังยืนยันบิลกับเว็บเดโมจริงอีกครั้ง
 
 อีกทางหนึ่ง ใช้ `npm run test:integration` เพื่อ build และรันตัวตรวจ PostgreSQL โดยตรง ชุดตรวจนี้เป็นตัวเดียวกับที่ `test:e2e` เรียกใช้ ไม่จำเป็นต้องรันซ้ำทั้งสองคำสั่ง
 
@@ -86,9 +91,11 @@ npm run build
 npm run start:prod
 ```
 
+สำหรับโฮสต์ กำหนด `HOST`, `PORT`, `DATABASE_URL`, secrets และ `CORS_ORIGINS` ใน environment ของบริการ รัน migrations กับฐานข้อมูลที่ตั้งใจใช้ก่อนเปิด API ห้ามใส่ secrets ใน Frontend หรือ repository ดูลำดับการเผยแพร่และตรวจผลใน [คู่มือเผยแพร่เดโม](../docs/deployment.md)
+
 ## หากเปิดระบบไม่ได้
 
 - **เชื่อมต่อฐานข้อมูลไม่ได้:** ตรวจว่า PostgreSQL ทำงาน มีฐานข้อมูล `easyapartment_dev` และ `DATABASE_URL` ถูกต้อง
 - **ไม่พบตารางหรือคอลัมน์:** รัน `npm run db:migrate` ก่อนเปิด API
-- **CORS:** เปิด Frontend ผ่าน `http://localhost:3001` และตรวจ `NEXT_PUBLIC_API_URL` ใน Frontend
+- **CORS:** ตรวจว่า origin ที่เปิดเว็บตรงกับรายการ `CORS_ORIGINS` และ `NEXT_PUBLIC_API_URL` ใน Frontend ชี้ API ที่เข้าถึงได้
 - **อัปโหลดไม่ได้:** ตรวจค่าของ Cloudinary ใน `.env` การผ่าน integration tests ยังไม่ยืนยันว่าค่าบริการจริงถูกต้อง

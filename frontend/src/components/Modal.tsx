@@ -1,5 +1,6 @@
 "use client";
 import { ReactNode, useEffect, useRef } from "react";
+import { X } from "lucide-react";
 export default function Modal({
   isOpen,
   onClose,
@@ -41,9 +42,9 @@ export default function Modal({
       <button
         aria-label="ปิดรายละเอียด"
         onClick={onClose}
-        className="absolute z-10 top-2 right-3 rounded bg-white/90 p-2 text-gray-500 hover:text-black"
+        className="absolute z-10 top-2 right-2 flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-white/90 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       >
-        ✕
+        <X aria-hidden="true" size={20} />
       </button>
       {children}
     </dialog>

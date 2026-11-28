@@ -35,7 +35,7 @@ export default function AdminLayout({
   if (user?.role !== "admin") return null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 lg:h-screen lg:flex-row">
+    <div className="flex min-h-screen flex-col bg-[var(--ea-canvas)] lg:h-screen lg:flex-row">
       <a href="#main-content" className="ui-skip">
         ข้ามไปเนื้อหา
       </a>
@@ -49,9 +49,12 @@ export default function AdminLayout({
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 p-3 sm:p-6 lg:overflow-y-auto"
+          className="min-w-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:p-8"
         >
-          <div key={pathname} className="ui-enter">
+          <div
+            key={pathname}
+            className="ui-enter mx-auto w-full max-w-[1480px]"
+          >
             {children}
           </div>
         </main>

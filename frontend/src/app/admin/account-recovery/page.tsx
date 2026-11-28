@@ -2,7 +2,9 @@
 
 import { FormEvent, useState } from "react";
 import axios from "axios";
+import { KeyRound, ShieldCheck, EyeOff } from "lucide-react";
 import api from "@/lib/api";
+import { PageHeader } from "@/components/ui";
 
 export default function AccountRecoveryPage() {
   const [email, setEmail] = useState("");
@@ -15,29 +17,144 @@ export default function AccountRecoveryPage() {
   async function reset(event: FormEvent) {
     event.preventDefault();
     if (!verified || busy) return;
-    setBusy(true); setError(""); setPassword("");
+    setBusy(true);
+    setError("");
+    setPassword("");
     try {
-      const { data } = await api.post<{ temporaryPassword: string }>("/users/admin/reset-tenant-password", { email: email.trim() });
-      setPassword(data.temporaryPassword); setResultEmail(email.trim()); setVerified(false);
+      const { data } = await api.post<{ temporaryPassword: string }>(
+        "/users/admin/reset-tenant-password",
+        { email: email.trim() },
+      );
+      setPassword(data.temporaryPassword);
+      setResultEmail(email.trim());
+      setVerified(false);
     } catch (failure) {
-      setError(axios.isAxiosError(failure) && failure.response?.status === 404 ? "ไม่พบบัญชีผู้เช่าที่ใช้อีเมลนี้" : "รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง");
-    } finally { setBusy(false); }
+      setError(
+        axios.isAxiosError(failure) && failure.response?.status === 404
+          ? "ไม่พบบัญชีผู้เช่าที่ใช้อีเมลนี้"
+          : "รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <section className="mx-auto max-w-2xl space-y-5 p-6 text-slate-900">
-    <h1 className="text-2xl font-bold">กู้บัญชีผู้เช่า</h1>
-    <p className="text-slate-600">ใช้เมื่อผู้เช่าลืมรหัสผ่าน ตรวจสอบตัวตนผู้เช่าก่อนดำเนินการ ระบบจะยกเลิกการเข้าสู่ระบบเดิมทั้งหมด และสร้างรหัสผ่านชั่วคราวให้ส่งมอบแก่เจ้าของบัญชี</p>
-    <form onSubmit={reset} className="space-y-4 rounded-xl border bg-white p-6">
-      <label className="grid gap-2">อีเมลผู้เช่า<input type="email" required value={email} onChange={event => { setEmail(event.target.value); setVerified(false); setPassword(""); }} disabled={busy} className="rounded-lg border p-3" /></label>
-      <label className="flex items-start gap-2"><input type="checkbox" checked={verified} onChange={event => setVerified(event.target.checked)} disabled={busy} className="mt-1" />ตรวจสอบแล้วว่าผู้ขอรีเซ็ตเป็นเจ้าของบัญชีนี้</label>
-      <button disabled={!verified || busy} className="rounded-lg bg-slate-900 px-4 py-3 text-white disabled:opacity-50">{busy ? "กำลังรีเซ็ต…" : "สร้างรหัสผ่านชั่วคราว"}</button>
-    </form>
-    {error && <p role="alert" className="text-red-700">{error}</p>}
-    {password && <div role="status" className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-6">
-      <p>รีเซ็ตบัญชี {resultEmail} สำเร็จ</p>
-      <label className="grid gap-2">รหัสผ่านชั่วคราว<input readOnly value={password} onFocus={event => event.target.select()} className="w-full rounded-lg border bg-white p-3 font-mono" /></label>
-      <p>ส่งรหัสนี้ให้เจ้าของบัญชีโดยตรง และให้เปลี่ยนรหัสผ่านที่หน้า “บัญชีของฉัน” หลังเข้าสู่ระบบ รหัสนี้จะไม่ถูกเก็บในเบราว์เซอร์เมื่อออกจากหน้านี้</p>
-      <button onClick={() => setPassword("")} className="underline">ซ่อนรหัสผ่าน</button>
-    </div>}
-  </section>;
+  return (
+    <section className="ea-page">
+      <PageHeader
+        eyebrow="บัญชีผู้ใช้งาน"
+        title="กู้บัญชีผู้เช่า"
+        description="ช่วยผู้เช่ากลับเข้าสู่ระบบ โดยตรวจสอบตัวตนก่อนสร้างรหัสผ่านชั่วคราว"
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(240px,1fr)]">
+        <form onSubmit={reset} className="ea-panel space-y-5">
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-blue-50 p-3 text-blue-700">
+              <KeyRound size={21} aria-hidden="true" />
+            </span>
+            <h2 className="text-lg font-semibold text-slate-900">
+              รีเซ็ตรหัสผ่าน
+            </h2>
+          </div>
+          <label className="grid gap-2">
+            <span className="ea-label">อีเมลผู้เช่า</span>
+            <input
+              type="email"
+              required
+              autoComplete="off"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setVerified(false);
+                setPassword("");
+              }}
+              disabled={busy}
+              className="ea-field"
+              placeholder="tenant@example.com"
+            />
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+            <input
+              type="checkbox"
+              checked={verified}
+              onChange={(event) => setVerified(event.target.checked)}
+              disabled={busy}
+              className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
+            />
+            <span>ตรวจสอบแล้วว่าผู้ขอรีเซ็ตเป็นเจ้าของบัญชีนี้</span>
+          </label>
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            >
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={!verified || busy}
+            className="ea-btn ea-btn-primary w-full sm:w-auto"
+          >
+            <KeyRound size={17} aria-hidden="true" />
+            {busy ? "กำลังรีเซ็ต…" : "สร้างรหัสผ่านชั่วคราว"}
+          </button>
+        </form>
+        <aside className="ea-panel">
+          <ShieldCheck
+            size={24}
+            className="mb-4 text-blue-700"
+            aria-hidden="true"
+          />
+          <h2 className="text-base font-semibold text-slate-900">
+            ก่อนส่งมอบรหัสผ่าน
+          </h2>
+          <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-slate-600">
+            <li>ตรวจสอบตัวตนและอีเมลของเจ้าของบัญชี</li>
+            <li>ระบบจะยกเลิกการเข้าสู่ระบบเดิมทั้งหมด</li>
+            <li>
+              ส่งรหัสผ่านให้เจ้าของบัญชีโดยตรง และให้เปลี่ยนหลังเข้าสู่ระบบ
+            </li>
+          </ol>
+        </aside>
+      </div>
+      {password && (
+        <div
+          role="status"
+          className="ea-panel space-y-4 border-emerald-200 bg-emerald-50/40"
+        >
+          <div className="flex items-center gap-2 text-emerald-800">
+            <ShieldCheck size={20} aria-hidden="true" />
+            <p className="break-all font-medium">
+              รีเซ็ตบัญชี {resultEmail} สำเร็จ
+            </p>
+          </div>
+          <label className="grid gap-2">
+            <span className="ea-label">รหัสผ่านชั่วคราว</span>
+            <input
+              readOnly
+              autoComplete="off"
+              spellCheck={false}
+              value={password}
+              onFocus={(event) => event.target.select()}
+              className="ea-field font-mono"
+            />
+          </label>
+          <p className="ea-help">
+            ส่งรหัสนี้ให้เจ้าของบัญชีโดยตรง และให้เปลี่ยนรหัสผ่านที่หน้า
+            “บัญชีของฉัน” หลังเข้าสู่ระบบ
+            รหัสนี้จะไม่ถูกเก็บในเบราว์เซอร์เมื่อออกจากหน้านี้
+          </p>
+          <button
+            type="button"
+            onClick={() => setPassword("")}
+            className="ea-btn ea-btn-secondary"
+          >
+            <EyeOff size={17} aria-hidden="true" />
+            ซ่อนรหัสผ่าน
+          </button>
+        </div>
+      )}
+    </section>
+  );
 }

@@ -97,6 +97,8 @@ jobs:
         run: npm ci
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
+      - name: Check hosted startup configuration
+        run: npm run test:runtime
       - name: Build frontend
         run: npm run build -- --webpack
       - name: Test desktop and mobile workflows

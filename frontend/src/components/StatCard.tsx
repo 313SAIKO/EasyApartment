@@ -13,10 +13,10 @@ export default function StatCard({
 }) {
   return (
     <div
-      className={`ui-card relative overflow-hidden bg-white p-5 rounded-2xl border-l-4 ${borderColor}`}
+      className={`ea-panel relative overflow-hidden border-t-4 ${borderColor}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-slate-600 sm:text-sm">{title}</p>
+        <p className="text-sm font-medium text-slate-600">{title}</p>
         <span className="rounded-xl bg-slate-50 p-2 text-slate-500">
           <Icon aria-hidden="true" size={18} />
         </span>

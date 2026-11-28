@@ -1,0 +1,67 @@
+# Dedicated demo environment. Values for the two public URLs are entered at setup.
+# No credentials or real tenant data belong in this file.
+services:
+  - type: web
+    name: easyapartment-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run db:generate && npm run build
+    startCommand: npm run db:migrate && npm run db:seed && npm run start:prod
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: easyapartment-demo-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRATION
+        value: "900"
+      - key: JWT_REFRESH_EXPIRATION
+        value: "604800"
+
+  - type: web
+    name: easyapartment-web
+    runtime: node
+    rootDir: frontend
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run build -- --webpack
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+
+databases:
+  - name: easyapartment-demo-db
+    databaseName: easyapartment_dev
+    user: easyapartment_demo
+    postgresMajorVersion: "18"
+    plan: free
+    region: singapore
+    ipAllowList: []

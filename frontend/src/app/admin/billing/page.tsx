@@ -4,6 +4,9 @@ import api from "@/lib/api";
 import PageState from "@/components/PageState";
 import { uiError } from "@/lib/ui-error";
 import ModalAlert from "@/components/ModalAlert";
+import { Droplets, House, Receipt, Zap } from "lucide-react";
+import { PageHeader } from "@/components/ui";
+import { formatBillingPeriod, formatMoney } from "@/lib/format";
 
 export default function BillingPage() {
   const [loading, setLoading] = useState(true);
@@ -74,8 +77,21 @@ export default function BillingPage() {
   // ✅ แก้ไขส่วนนี้: ส่งเฉพาะฟิลด์ที่ Backend อนุญาต (ตัดฟิลด์ที่เกินออก)
   const handleCreateInvoice = async () => {
     if (saving) return;
-    if (!contractId || !billingPeriod || !waterCurrent || !electricCurrent || Number(waterCurrent) < previousWater || Number(electricCurrent) < previousElectric || serviceFee < 0) {
-      setModalType("error"); setModalMessage("กรุณาเลือกห้องและรอบบิล กรอกมิเตอร์ไม่น้อยกว่าครั้งก่อน และค่าบริการไม่ติดลบ"); setModalOpen(true); return;
+    if (
+      !contractId ||
+      !billingPeriod ||
+      !waterCurrent ||
+      !electricCurrent ||
+      Number(waterCurrent) < previousWater ||
+      Number(electricCurrent) < previousElectric ||
+      serviceFee < 0
+    ) {
+      setModalType("error");
+      setModalMessage(
+        "กรุณาเลือกห้องและรอบบิล กรอกมิเตอร์ไม่น้อยกว่าครั้งก่อน และค่าบริการไม่ติดลบ",
+      );
+      setModalOpen(true);
+      return;
     }
     setSaving(true);
     try {
@@ -99,9 +115,13 @@ export default function BillingPage() {
 
       const res = await api.post("/invoices", payload);
 
-      setContracts((items) => items.map((contract) => contract._id === contractId
-        ? { ...contract, roomId: res.data.roomId } : contract));
-
+      setContracts((items) =>
+        items.map((contract) =>
+          contract._id === contractId
+            ? { ...contract, roomId: res.data.roomId }
+            : contract,
+        ),
+      );
 
       setModalType("success");
       setModalMessage("สร้างใบแจ้งหนี้สำเร็จ");
@@ -116,293 +136,346 @@ export default function BillingPage() {
       setModalType("error");
       setModalMessage(uiError(error, "สร้างใบแจ้งหนี้ไม่สำเร็จ"));
       setModalOpen(true);
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loading) return <PageState message="กำลังโหลดข้อมูลห้อง..." />;
   if (loadError) return <PageState message={loadError} error />;
-  if (!contracts.length) return <PageState message="ยังไม่มีห้องที่มีสัญญาใช้งาน กรุณาลงทะเบียนผู้เช่าและสร้างสัญญาก่อนออกใบแจ้งหนี้" />;
+  if (!contracts.length)
+    return (
+      <PageState message="ยังไม่มีห้องที่มีสัญญาใช้งาน กรุณาลงทะเบียนผู้เช่าและสร้างสัญญาก่อนออกใบแจ้งหนี้" />
+    );
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
-        {/* ── Page Title ── */}
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-amber-600 uppercase mb-1">
-            สร้างใบแจ้งหนี้
-          </p>
-          <h1 className="text-3xl font-bold text-gray-900">
-            แจ้งค่าเช่า · ค่าน้ำ · ค่าไฟ
-          </h1>
-          <p className="text-sm text-gray-400 mt-1">
-            กรุณากรอกข้อมูลมิเตอร์และค่าใช้จ่าย เพื่อสร้างบิลสำหรับผู้เช่า
-          </p>
-        </div>
+    <div className="ea-page">
+      <PageHeader
+        eyebrow="การเงิน"
+        title="สร้างใบแจ้งหนี้"
+        description="เลือกห้องและรอบบิล บันทึกมิเตอร์ แล้วตรวจสอบค่าใช้จ่ายก่อนสร้างใบแจ้งหนี้"
+      />
 
-        {/* ── Card 1: ห้องและผู้เช่า ── */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="px-6 pt-5 pb-3 flex items-center gap-3 border-b border-gray-100">
-            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-base">
-              🏠
-            </div>
-            <span className="font-semibold text-gray-800 text-sm">
-              ข้อมูลห้องและผู้เช่า
-            </span>
-          </div>
-          <div className="p-6 space-y-5">
-            {/* Room select */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                เลือกห้องที่มีผู้เช่าอยู่
-              </label>
-              <select
-                value={selectedRoomId}
-                onChange={(e) => {
-                  const roomId = e.target.value;
-                  setSelectedRoomId(roomId);
-                  setWaterCurrent(""); setElectricCurrent("");
-                  const found = contracts.find((c) => c.roomId._id === roomId);
-                  if (found) setContractId(found._id);
-                }}
-                className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-gray-800 text-sm focus:ring-2 focus:ring-gray-900 focus:border-gray-900 outline-none transition"
-              >
-                {contracts.map((contract) => (
-                  <option key={contract.roomId._id} value={contract.roomId._id}>
-                    ห้อง {contract.roomId.roomNumber}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Tenant info */}
-            <div className="bg-gray-900 rounded-xl p-4 grid grid-cols-2 gap-4">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
+          <section className="ea-panel" aria-labelledby="billing-room-title">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                <House size={20} aria-hidden="true" />
+              </span>
               <div>
-                <p className="text-xs text-gray-500 mb-1">ผู้เช่า</p>
-                <p className="font-semibold text-white text-sm">
+                <h2
+                  id="billing-room-title"
+                  className="text-base font-semibold text-slate-900"
+                >
+                  ห้องและผู้เช่า
+                </h2>
+                <p className="ea-help">แสดงเฉพาะห้องที่มีสัญญาใช้งาน</p>
+              </div>
+            </div>
+            <div className="ea-form-grid">
+              <div>
+                <label htmlFor="billing-room" className="ea-label">
+                  เลือกห้อง
+                </label>
+                <select
+                  id="billing-room"
+                  value={selectedRoomId}
+                  disabled={saving}
+                  onChange={(e) => {
+                    const roomId = e.target.value;
+                    setSelectedRoomId(roomId);
+                    setWaterCurrent("");
+                    setElectricCurrent("");
+                    const found = contracts.find(
+                      (c) => c.roomId._id === roomId,
+                    );
+                    if (found) setContractId(found._id);
+                  }}
+                  className="ea-field"
+                >
+                  {contracts.map((contract) => (
+                    <option
+                      key={contract.roomId._id}
+                      value={contract.roomId._id}
+                    >
+                      ห้อง {contract.roomId.roomNumber}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="billing-period" className="ea-label">
+                  รอบเก็บเงิน
+                </label>
+                <input
+                  id="billing-period"
+                  type="month"
+                  value={billingPeriod}
+                  disabled={saving}
+                  onChange={(e) => setBillingPeriod(e.target.value)}
+                  className="ea-field"
+                />
+              </div>
+            </div>
+            <dl className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="ea-help">ผู้เช่า</dt>
+                <dd className="mt-1 break-words text-sm font-medium text-slate-900">
                   {currentRoom?.tenantId?.profile?.fullName || "—"}
-                </p>
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-gray-500 mb-1">อีเมล</p>
-                <p className="font-semibold text-white text-sm truncate">
+              <div className="min-w-0">
+                <dt className="ea-help">อีเมล</dt>
+                <dd className="mt-1 break-all text-sm text-slate-700">
                   {currentRoom?.tenantId?.email || "—"}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
+          </section>
 
-            {/* Billing Period */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                รอบเก็บเงิน (Billing Period)
-              </label>
-              <input
-                type="month"
-                value={billingPeriod}
-                onChange={(e) => setBillingPeriod(e.target.value)}
-                className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 text-gray-800 text-sm focus:ring-2 focus:ring-gray-900 focus:border-gray-900 outline-none transition"
-              />
-              <p className="text-xs text-gray-400 mt-1.5">
-                ตัวอย่าง: 2026-02 (กุมภาพันธ์ 2026)
+          <section aria-labelledby="billing-meters-title">
+            <div className="mb-4">
+              <h2
+                id="billing-meters-title"
+                className="text-base font-semibold text-slate-900"
+              >
+                บันทึกมิเตอร์
+              </h2>
+              <p className="ea-help mt-1">
+                กรอกเลขมิเตอร์ล่าสุด ระบบจะคำนวณจำนวนหน่วยและค่าใช้จ่ายให้
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* ── Divider ── */}
-        <div className="flex items-center gap-4">
-          <div className="flex-1 h-px bg-gray-200" />
-          <span className="text-xs font-semibold tracking-widest text-gray-400 uppercase">
-            ข้อมูลมิเตอร์
-          </span>
-          <div className="flex-1 h-px bg-gray-200" />
-        </div>
-
-        {/* ── Card 2: มิเตอร์ ── */}
-        <div className="grid sm:grid-cols-2 gap-4">
-          {/* Water */}
-          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">💧</span>
-                <span className="font-semibold text-blue-800 text-sm">
-                  ค่าน้ำ
-                </span>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="ea-panel">
+                <div className="mb-5 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+                    <Droplets
+                      size={19}
+                      className="text-blue-600"
+                      aria-hidden="true"
+                    />
+                    ค่าน้ำ
+                  </h3>
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-800">
+                    10 บาท / หน่วย
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="water-previous" className="ea-label">
+                      มิเตอร์ครั้งก่อน
+                    </label>
+                    <input
+                      id="water-previous"
+                      type="number"
+                      value={previousWater}
+                      disabled
+                      className="ea-field tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="water-current" className="ea-label">
+                      มิเตอร์ล่าสุด
+                    </label>
+                    <input
+                      id="water-current"
+                      type="number"
+                      min={previousWater}
+                      value={waterCurrent}
+                      disabled={saving}
+                      onChange={(e) => setWaterCurrent(e.target.value)}
+                      aria-describedby="water-meter-help"
+                      className="ea-field tabular-nums"
+                    />
+                  </div>
+                </div>
+                <p id="water-meter-help" className="ea-help mt-2">
+                  ต้องไม่น้อยกว่า {previousWater.toLocaleString("th-TH")}
+                </p>
+                <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <span className="text-sm text-slate-600">
+                    ใช้ {waterUsed.toLocaleString("th-TH")} หน่วย
+                  </span>
+                  <span className="text-lg font-semibold tabular-nums text-slate-900">
+                    {formatMoney(waterUsed * 10)}
+                  </span>
+                </div>
               </div>
-              <span className="text-xs bg-blue-700 text-white px-2.5 py-0.5 rounded-full font-mono">
-                ฿10 / หน่วย
-              </span>
+              <div className="ea-panel">
+                <div className="mb-5 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+                    <Zap
+                      size={19}
+                      className="text-amber-600"
+                      aria-hidden="true"
+                    />
+                    ค่าไฟ
+                  </h3>
+                  <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                    8 บาท / หน่วย
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="electric-previous" className="ea-label">
+                      มิเตอร์ครั้งก่อน
+                    </label>
+                    <input
+                      id="electric-previous"
+                      type="number"
+                      value={previousElectric}
+                      disabled
+                      className="ea-field tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="electric-current" className="ea-label">
+                      มิเตอร์ล่าสุด
+                    </label>
+                    <input
+                      id="electric-current"
+                      type="number"
+                      min={previousElectric}
+                      value={electricCurrent}
+                      disabled={saving}
+                      onChange={(e) => setElectricCurrent(e.target.value)}
+                      aria-describedby="electric-meter-help"
+                      className="ea-field tabular-nums"
+                    />
+                  </div>
+                </div>
+                <p id="electric-meter-help" className="ea-help mt-2">
+                  ต้องไม่น้อยกว่า {previousElectric.toLocaleString("th-TH")}
+                </p>
+                <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <span className="text-sm text-slate-600">
+                    ใช้ {electricUsed.toLocaleString("th-TH")} หน่วย
+                  </span>
+                  <span className="text-lg font-semibold tabular-nums text-slate-900">
+                    {formatMoney(electricUsed * 8)}
+                  </span>
+                </div>
+              </div>
             </div>
+          </section>
 
-            <div className="grid grid-cols-2 gap-3">
+          <section className="ea-panel" aria-labelledby="billing-fees-title">
+            <h2
+              id="billing-fees-title"
+              className="mb-5 text-base font-semibold text-slate-900"
+            >
+              ค่าเช่าและค่าบริการ
+            </h2>
+            <div className="ea-form-grid">
               <div>
-                <label className="block text-xs text-blue-400 mb-1.5">
-                  เลขมิเตอร์ครั้งก่อน
+                <label htmlFor="billing-rent" className="ea-label">
+                  ค่าเช่าห้อง (บาท)
                 </label>
                 <input
-                  type="number"
-                  value={currentRoom?.roomId?.lastMeterReading?.water || 0}
-                  disabled
-                  className="w-full p-3 rounded-xl border border-blue-100 bg-white text-gray-400 font-mono text-base font-semibold cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-blue-600 font-semibold mb-1.5">
-                  เลขมิเตอร์ล่าสุด
-                </label>
-                <input
-                  type="number"
-                  value={waterCurrent}
-                  onChange={(e) => {
-                    setWaterCurrent(e.target.value);
-                  }}
-                  className="w-full p-3 rounded-xl border-2 border-blue-300 bg-white text-blue-900 font-mono text-base font-semibold focus:ring-2 focus:ring-blue-400 focus:border-blue-500 outline-none transition"
-                />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl p-3.5 flex justify-between items-center border border-blue-100">
-              <span className="text-sm text-gray-500">จำนวนหน่วยที่ใช้</span>
-              <span className="text-lg font-bold text-blue-700 font-mono">
-                {waterUsed > 0 ? waterUsed : 0} หน่วย
-              </span>
-            </div>
-          </div>
-
-          {/* Electric */}
-          <div className="bg-yellow-50 border border-yellow-100 rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">⚡</span>
-                <span className="font-semibold text-yellow-800 text-sm">
-                  ค่าไฟ
-                </span>
-              </div>
-              <span className="text-xs bg-yellow-500 text-white px-2.5 py-0.5 rounded-full font-mono">
-                ฿8 / หน่วย
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-yellow-400 mb-1.5">
-                  เลขมิเตอร์ครั้งก่อน
-                </label>
-                <input
-                  type="number"
-                  value={currentRoom?.roomId?.lastMeterReading?.electric || 0}
-                  disabled
-                  className="w-full p-3 rounded-xl border border-yellow-100 bg-white text-gray-400 font-mono text-base font-semibold cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-yellow-700 font-semibold mb-1.5">
-                  เลขมิเตอร์ล่าสุด
-                </label>
-                <input
-                  type="number"
-                  value={electricCurrent}
-                  onChange={(e) => {
-                    setElectricCurrent(e.target.value);
-                  }}
-                  className="w-full p-3 rounded-xl border-2 border-yellow-300 bg-white text-yellow-900 font-mono text-base font-semibold focus:ring-2 focus:ring-yellow-400 focus:border-yellow-500 outline-none transition"
-                />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl p-3.5 flex justify-between items-center border border-yellow-100">
-              <span className="text-sm text-gray-500">จำนวนหน่วยที่ใช้</span>
-              <span className="text-lg font-bold text-yellow-600 font-mono">
-                {electricUsed > 0 ? electricUsed : 0} หน่วย
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Divider ── */}
-        <div className="flex items-center gap-4">
-          <div className="flex-1 h-px bg-gray-200" />
-          <span className="text-xs font-semibold tracking-widest text-gray-400 uppercase">
-            สรุปค่าใช้จ่าย
-          </span>
-          <div className="flex-1 h-px bg-gray-200" />
-        </div>
-
-        {/* ── Card 3: ค่าใช้จ่าย ── */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="px-6 pt-5 pb-3 flex items-center gap-3 border-b border-gray-100">
-            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-base">
-              🧾
-            </div>
-            <span className="font-semibold text-gray-800 text-sm">
-              รายการค่าใช้จ่าย
-            </span>
-          </div>
-
-          <div className="px-6 pt-2 pb-6">
-            {/* ค่าเช่า */}
-            <div className="flex items-center justify-between py-3.5 border-b border-gray-50">
-              <span className="text-sm text-gray-600">🏠 ค่าเช่าห้อง</span>
-              <div className="text-right">
-                <input
+                  id="billing-rent"
                   type="number"
                   value={rent}
                   disabled
-                  className="text-right w-28 font-mono font-semibold text-sm text-gray-400 bg-transparent outline-none cursor-not-allowed"
+                  className="ea-field tabular-nums"
                 />
-                <span className="text-xs text-gray-300 ml-0.5">บาท</span>
+                <p className="ea-help mt-2">อ้างอิงจากข้อมูลห้อง</p>
               </div>
-            </div>
-
-            {/* ค่าบริการ */}
-            <div className="flex items-center justify-between py-3.5 border-b border-gray-50">
-              <span className="text-sm text-gray-600">🔧 ค่าบริการอื่น ๆ</span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  value={serviceFee}
-                  onChange={(e) => setServiceFee(Number(e.target.value))}
-                  className="text-right w-28 font-mono font-semibold text-sm text-gray-800 bg-transparent border-b-2 border-gray-200 focus:border-gray-900 outline-none transition"
-                />
-                <span className="text-xs text-gray-400">บาท</span>
-              </div>
-            </div>
-
-            {/* Grand Total */}
-            <div className="bg-gray-900 rounded-xl p-5 flex flex-wrap gap-3 items-center justify-between mt-5">
               <div>
-                <p className="text-xs text-gray-400">ยอดรวมทั้งหมด</p>
-                <p className="text-gray-500 text-xs mt-0.5">
-                  {billingPeriod
-                    ? new Date(billingPeriod + "-01").toLocaleDateString(
-                        "th-TH",
-                        {
-                          month: "long",
-                          year: "numeric",
-                        },
-                      )
-                    : "กรุณาเลือกรอบบิล"}
+                <label htmlFor="billing-service-fee" className="ea-label">
+                  ค่าบริการอื่น ๆ (บาท)
+                </label>
+                <input
+                  id="billing-service-fee"
+                  type="number"
+                  min="0"
+                  value={serviceFee}
+                  disabled={saving}
+                  onChange={(e) => setServiceFee(Number(e.target.value))}
+                  className="ea-field tabular-nums"
+                />
+                <p className="ea-help mt-2">
+                  กรอก 0 หากไม่มีค่าใช้จ่ายเพิ่มเติม
                 </p>
               </div>
-              <div className="flex items-end gap-1">
-                <span className="text-sm text-yellow-500 font-mono mb-1">
-                  ฿
-                </span>
-                <span className="text-4xl font-bold text-yellow-400 font-mono tracking-tight leading-none">
-                  {grandTotal.toLocaleString()}
-                </span>
-              </div>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* ── Submit ── */}
-        <button
-          disabled={saving}
-          onClick={handleCreateInvoice}
-          className="w-full bg-gray-900 hover:bg-gray-700 active:scale-[0.99] text-white py-4 rounded-2xl font-semibold text-base tracking-wide transition-all duration-150 shadow-lg shadow-gray-900/20"
+        <aside
+          className="ea-panel xl:sticky xl:top-6"
+          aria-labelledby="billing-summary-title"
         >
-          {saving ? "กำลังสร้างใบแจ้งหนี้..." : "สร้างใบแจ้งหนี้"}
-        </button>
+          <div className="mb-5 flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+              <Receipt size={20} aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="billing-summary-title"
+                className="text-base font-semibold text-slate-900"
+              >
+                สรุปใบแจ้งหนี้
+              </h2>
+              <p className="ea-help">
+                ห้อง {currentRoom?.roomId?.roomNumber || "—"}
+              </p>
+            </div>
+          </div>
+          <div className="mb-5 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            {billingPeriod
+              ? formatBillingPeriod(billingPeriod)
+              : "กรุณาเลือกรอบบิล"}
+          </div>
+          <dl className="space-y-4 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-slate-600">ค่าเช่าห้อง</dt>
+              <dd className="font-medium tabular-nums text-slate-900">
+                {formatMoney(rent)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-slate-600">ค่าน้ำ</dt>
+              <dd className="font-medium tabular-nums text-slate-900">
+                {formatMoney(waterUsed * 10)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-slate-600">ค่าไฟ</dt>
+              <dd className="font-medium tabular-nums text-slate-900">
+                {formatMoney(electricUsed * 8)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-slate-600">ค่าบริการอื่น ๆ</dt>
+              <dd className="font-medium tabular-nums text-slate-900">
+                {formatMoney(serviceFee)}
+              </dd>
+            </div>
+          </dl>
+          <div
+            className="mt-5 rounded-xl bg-slate-900 p-4 text-white"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <p className="text-sm text-slate-300">ยอดรวมทั้งหมด</p>
+            <p className="mt-2 break-words text-3xl font-semibold tabular-nums">
+              {formatMoney(grandTotal)}
+            </p>
+          </div>
+          <p className="ea-help my-4">
+            ตรวจสอบห้อง รอบบิล และเลขมิเตอร์ให้ถูกต้องก่อนสร้างใบแจ้งหนี้
+          </p>
+          <button
+            disabled={saving}
+            onClick={handleCreateInvoice}
+            className="ea-btn ea-btn-primary w-full"
+            aria-busy={saving}
+          >
+            <Receipt size={18} aria-hidden="true" />
+            {saving ? "กำลังสร้างใบแจ้งหนี้..." : "สร้างใบแจ้งหนี้"}
+          </button>
+        </aside>
       </div>
       <ModalAlert
         open={modalOpen}

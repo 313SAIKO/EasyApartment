@@ -1,3 +1,4 @@
 /.agents/skills/**/SKILL.md text eol=lf
+/.agents/skills/ui-ux-pro-max/** text eol=lf
 /skills-lock.json text eol=lf
 /scripts/validate_skills.py text eol=lf

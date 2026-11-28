@@ -49,6 +49,9 @@ async function main() {
   const api = '/api/v1';
   const auth = (call, token) => call.auth(token, { type: 'bearer' });
   try {
+    const readiness = await http.get(`${api}/health`).expect(200);
+    assert.deepEqual(readiness.body, { status: 'ok' });
+    assert.equal(readiness.headers['cache-control'], 'no-store');
     for (const email of emails)
       await http
         .post(`${api}/auth/createAccount`)

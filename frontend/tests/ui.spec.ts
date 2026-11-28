@@ -164,6 +164,83 @@ const routes = [
   "/tenant/maintenance",
   "/tenant/account",
 ];
+
+for (const [action, status] of [
+  ["อนุมัติ", "paid"],
+  ["ปฏิเสธ", "rejected"],
+] as const) {
+  test(`dashboard payment queue ${status} submits once and clears the reviewed item`, async ({
+    page,
+  }) => {
+    const writes = await setup(page);
+    await page.route("**/api/v1/invoices", (route) =>
+      route.request().method() !== "GET"
+        ? route.fallback()
+        : route.fulfill({
+            json: [
+              invoice,
+              {
+                ...invoice,
+                _id: "22222222-2222-4222-8222-222222222222",
+                payment: { ...invoice.payment, status: "paid" },
+              },
+            ],
+          }),
+    );
+    await page.goto("/admin");
+    const shortcut = page.getByRole("link", {
+      name: /ตรวจหลักฐานการชำระเงิน/,
+    });
+    await expect(shortcut).toHaveAttribute("href", "#payment-queue");
+    await expect(shortcut.getByText("1", { exact: true })).toBeVisible();
+    await shortcut.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#payment-queue$/);
+    const queue = page.getByRole("region", { name: "รายการชำระเงินรอตรวจสอบ" });
+    await expect(
+      queue.getByRole("heading", {
+        name: "รายการชำระเงินรอตรวจสอบ",
+        exact: true,
+      }),
+    ).toBeInViewport();
+    await expect(
+      queue
+        .getByText("ไม่มีสลิปแนบ", { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    await queue.getByRole("button", { name: action, exact: true }).click();
+    await expect(
+      queue.getByText("ไม่มีรายการรอตรวจสอบ", { exact: true }),
+    ).toBeVisible();
+    await expect(shortcut.getByText("0", { exact: true })).toBeVisible();
+    expect(
+      writes.filter((write) => write.path === `/invoices/${id}/confirm`),
+    ).toEqual([{ path: `/invoices/${id}/confirm`, body: { status } }]);
+  });
+}
+
+test("reduced motion preserves room keyboard access and dialog focus", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await setup(page);
+  await page.goto("/admin");
+  const roomButton = page.getByRole("button", { name: "101", exact: true });
+  await roomButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "รายละเอียด", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(roomButton).toBeFocused();
+  const duration = await page
+    .locator(".ui-enter")
+    .evaluate((element) =>
+      parseFloat(getComputedStyle(element).animationDuration),
+    );
+  expect(duration).toBeLessThanOrEqual(0.00001);
+});
+
 test("room search and status filters combine, reset and preserve keyboard detail access", async ({
   page,
 }) => {
@@ -214,12 +291,85 @@ test("room search and status filters combine, reset and preserve keyboard detail
   await expect(target).toBeFocused();
 });
 
+test("room floor, status and search filters combine and reset to every floor", async ({
+  page,
+}) => {
+  const writes = await setup(page);
+  await page.route("**/api/v1/rooms", (route) =>
+    route.fulfill({
+      json: [
+        room,
+        {
+          ...room,
+          _id: "22222222-2222-4222-8222-222222222222",
+          roomNumber: "201",
+          floor: 2,
+          status: "available",
+        },
+        {
+          ...room,
+          _id: "33333333-3333-4333-8333-333333333333",
+          roomNumber: "202",
+          floor: 2,
+          status: "occupied",
+        },
+      ],
+    }),
+  );
+  await page.goto("/admin");
+  const matrix = page.getByRole("region", { name: "ภาพรวมห้องพัก" });
+  const floorOne = matrix.getByRole("button", { name: "ชั้น 1", exact: true });
+  const floorTwo = matrix.getByRole("button", { name: "ชั้น 2", exact: true });
+  const search = matrix.getByRole("searchbox", { name: "ค้นหาเลขห้อง" });
+  const firstRoom = matrix.getByRole("button", { name: "101", exact: true });
+  const secondRoom = matrix.getByRole("button", { name: "201", exact: true });
+  const occupiedRoom = matrix.getByRole("button", { name: "202", exact: true });
+
+  await expect(firstRoom).toBeVisible();
+  await floorTwo.click();
+  await expect(floorTwo).toHaveAttribute("aria-pressed", "true");
+  await expect(firstRoom).toHaveCount(0);
+  await expect(secondRoom).toBeVisible();
+  await expect(occupiedRoom).toBeVisible();
+  await matrix.getByRole("button", { name: "มีผู้เช่า", exact: true }).click();
+  await expect(secondRoom).toHaveCount(0);
+  await expect(occupiedRoom).toBeVisible();
+  await search.fill("101");
+  await expect(
+    matrix.getByText("ไม่พบห้องที่ตรงกับการค้นหา", { exact: true }),
+  ).toBeVisible();
+  await expect(occupiedRoom).toHaveCount(0);
+
+  await matrix
+    .getByRole("button", { name: "ล้างตัวกรอง", exact: true })
+    .click();
+  await expect(search).toHaveValue("");
+  await expect(
+    matrix.getByRole("button", { name: "ทุกชั้น", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    matrix.getByRole("button", { name: "ทั้งหมด", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(floorTwo).toHaveAttribute("aria-pressed", "false");
+  await expect(firstRoom).toBeVisible();
+  await expect(secondRoom).toBeVisible();
+  await expect(occupiedRoom).toBeVisible();
+
+  await floorOne.focus();
+  await page.keyboard.press("Enter");
+  await expect(floorOne).toHaveAttribute("aria-pressed", "true");
+  await expect(firstRoom).toBeVisible();
+  await expect(secondRoom).toHaveCount(0);
+  await expect(occupiedRoom).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
+
 test("password visibility keeps the value and does not submit login", async ({
   page,
 }) => {
   await setup(page);
   let submissions = 0;
-  await page.route("**/api/v1/auth/login", (route) => {
+  await page.route("**/api/v1/auth/signin", (route) => {
     submissions++;
     return route.fulfill({
       status: 401,
@@ -238,7 +388,198 @@ test("password visibility keeps the value and does not submit login", async ({
   await page.getByRole("button", { name: "ซ่อนรหัสผ่าน", exact: true }).click();
   await expect(password).toHaveAttribute("type", "password");
   expect(submissions).toBe(0);
+  await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+  await expect.poll(() => submissions).toBe(1);
 });
+
+test("contract search and status combine, then reset without changing data", async ({
+  page,
+}) => {
+  const writes = await setup(page);
+  await page.route("**/api/v1/contracts", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: [
+            contract,
+            {
+              ...contract,
+              _id: "22222222-2222-4222-8222-222222222222",
+              status: "completed",
+              roomId: { ...room, roomNumber: "202" },
+              tenantId: {
+                ...tenant,
+                email: "second@example.invalid",
+                profile: { ...tenant.profile, fullName: "ผู้เช่าห้องสอง" },
+              },
+            },
+          ],
+        }),
+  );
+  await page.goto("/admin/Contracts");
+  const search = page.getByLabel("ค้นหาสัญญา", { exact: true });
+  const status = page.getByLabel("สถานะสัญญา", { exact: true });
+  await expect(
+    page.getByRole("button", { name: "แก้ไข", exact: true }),
+  ).toHaveCount(2);
+  await search.fill("202");
+  await expect(
+    page.getByText("แสดง 1 จาก 2 สัญญา", { exact: true }),
+  ).toBeVisible();
+  await status.selectOption("active");
+  await expect(
+    page.getByText("ไม่พบสัญญาที่ตรงกับตัวกรอง", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "แก้ไข", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "ล้างตัวกรอง", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(status).toHaveValue("all");
+  await expect(
+    page.getByRole("button", { name: "แก้ไข", exact: true }),
+  ).toHaveCount(2);
+  expect(writes).toHaveLength(0);
+});
+
+test("invoice search, status and billing month combine and reset together", async ({
+  page,
+}) => {
+  const writes = await setup(page);
+  const second = {
+    ...invoice,
+    _id: "22222222-2222-4222-8222-222222222222",
+    roomId: { ...room, roomNumber: "202" },
+    billingPeriod: "2026-12",
+    payment: { ...invoice.payment, status: "paid" },
+  };
+  const third = {
+    ...second,
+    _id: "33333333-3333-4333-8333-333333333333",
+    payment: { ...invoice.payment, status: "pending" },
+  };
+  await page.route("**/api/v1/invoices", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({ json: [invoice, second, third] }),
+  );
+  await page.goto("/admin/Invoices");
+  const search = page.getByLabel("ค้นหาใบแจ้งหนี้", { exact: true });
+  const status = page.getByLabel("สถานะ", { exact: true });
+  const period = page.getByLabel("รอบบิล", { exact: true });
+  const details = page.getByRole("button", {
+    name: "ดูรายละเอียดบิล",
+    exact: true,
+  });
+  await expect(details).toHaveCount(3);
+  await search.fill("202");
+  await expect(details).toHaveCount(2);
+  await status.selectOption("paid");
+  await expect(details).toHaveCount(1);
+  await expect(
+    page.getByText("แสดง 1 จาก 3 ใบแจ้งหนี้", { exact: true }),
+  ).toBeVisible();
+  await period.fill("2026-11");
+  await expect(
+    page.getByRole("heading", { name: "ไม่พบใบแจ้งหนี้", exact: true }),
+  ).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await page.getByRole("button", { name: "ล้างตัวกรอง", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(status).toHaveValue("all");
+  await expect(period).toHaveValue("");
+  await expect(details).toHaveCount(3);
+  expect(writes).toHaveLength(0);
+});
+
+test("maintenance search and status combine and reset without changing jobs", async ({
+  page,
+}) => {
+  const writes = await setup(page);
+  await page.route("**/api/v1/maintenance", (route) =>
+    route.request().method() !== "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: [
+            maintenance,
+            {
+              ...maintenance,
+              _id: "22222222-2222-4222-8222-222222222222",
+              title: "ก๊อกน้ำรั่ว",
+              status: "completed",
+              roomId: { ...room, roomNumber: "202" },
+            },
+          ],
+        }),
+  );
+  await page.goto("/admin/maintenance");
+  const search = page.getByLabel("ค้นหางานแจ้งซ่อม", { exact: true });
+  const status = page.getByLabel("สถานะงาน", { exact: true });
+  const firstJob = page.getByRole("button", {
+    name: "แอร์ไม่เย็น",
+    exact: true,
+  });
+  const secondJob = page.getByRole("button", {
+    name: "ก๊อกน้ำรั่ว",
+    exact: true,
+  });
+  await expect(firstJob).toBeVisible();
+  await expect(secondJob).toBeVisible();
+  await search.fill("202");
+  await expect(firstJob).toHaveCount(0);
+  await expect(secondJob).toBeVisible();
+  await status.selectOption("pending");
+  await expect(
+    page.getByText("ไม่พบงานที่ตรงกับการค้นหา", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "ล้างตัวกรอง", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(status).toHaveValue("all");
+  await expect(firstJob).toBeVisible();
+  await expect(secondJob).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
+
+for (const width of [768, 1024]) {
+  for (const path of [
+    "/admin/billing",
+    "/admin/Contracts",
+    "/admin/Invoices",
+    "/tenant/bills",
+    "/tenant/account",
+  ]) {
+    test(`tablet ${width}px has no page overflow: ${path}`, async ({
+      page,
+    }, info) => {
+      test.skip(
+        info.project.name !== "desktop",
+        "Tablet sizes are covered once per route.",
+      );
+      await page.setViewportSize({ width, height: 1024 });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await setup(page, path.startsWith("/tenant") ? "tenant" : "admin");
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("main")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(
+        "เปิดหน้านี้ไม่สำเร็จ",
+      );
+      expect(errors).toEqual([]);
+      const overflow = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        width: window.innerWidth,
+      }));
+      expect(overflow.scroll, JSON.stringify(overflow)).toBeLessThanOrEqual(
+        overflow.width + 1,
+      );
+      await page.screenshot({
+        path: info.outputPath("tablet.png"),
+        fullPage: true,
+      });
+    });
+  }
+}
 
 for (const path of routes) {
   test(`page renders and fits viewport: ${path}`, async ({ page }, info) => {
@@ -312,7 +653,7 @@ test("contract edit link, cancel restores data, save persists and exits editing"
 }) => {
   const writes = await setup(page);
   await page.goto("/admin/Contracts");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "แก้ไข", exact: true }).click();
   const deposit = page.locator('input[name="deposit"]');
   await expect(deposit).toBeEnabled();
   await deposit.fill("5000");
@@ -496,13 +837,11 @@ test("invoice search, detail and failed approval preserve the open detail", asyn
     route.fulfill({ status: 500, json: {} }),
   );
   await page.goto("/admin/Invoices");
-  await page
-    .getByPlaceholder("Search invoice, tenant, room...")
-    .fill(tenant.email);
+  await page.getByLabel("ค้นหาใบแจ้งหนี้", { exact: true }).fill(tenant.email);
   await page.getByRole("button", { name: "ดูรายละเอียดบิล" }).click();
   const detail = page.getByRole("dialog", { name: "รายละเอียด", exact: true });
   await expect(detail).toBeVisible();
-  await detail.getByRole("button", { name: "Approve Payment" }).click();
+  await detail.getByRole("button", { name: "อนุมัติการชำระเงิน" }).click();
   await expect(page.getByRole("dialog", { name: "แจ้งเตือน" })).toContainText(
     "เซิร์ฟเวอร์ขัดข้อง",
   );
@@ -549,7 +888,7 @@ test("room details show current meters and amenities can be saved", async ({
   await page.goto("/admin");
   await page.getByRole("button", { name: "101", exact: true }).click();
   const detail = page.getByRole("dialog", { name: "รายละเอียด", exact: true });
-  await expect(detail.getByText("100 u.", { exact: true })).toBeVisible();
+  await expect(detail.getByText("100 หน่วย", { exact: true })).toBeVisible();
   await detail.getByPlaceholder("เพิ่มรายการ...").fill("โต๊ะทดสอบ");
   await detail.getByRole("button", { name: "เพิ่มสิ่งอำนวยความสะดวก" }).click();
   await expect(page.getByRole("dialog", { name: "แจ้งเตือน" })).toContainText(
@@ -703,7 +1042,9 @@ test("upload failures are actionable and invalid files are rejected before sendi
       "base64",
     ),
   });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", { name: "บันทึกรูปโปรไฟล์", exact: true })
+    .click();
   await expect(page.getByRole("dialog", { name: "แจ้งเตือน" })).toContainText(
     "บริการยังไม่พร้อมใช้งาน",
   );
@@ -739,11 +1080,11 @@ test("payment upload disables repeated submission and shows awaiting review", as
     ),
   });
   const upload = page.getByRole("button", {
-    name: "ยืนยันการชำระเงิน",
-    exact: true,
+    name: /^(ยืนยันการชำระเงิน|กำลังส่งหลักฐาน…)$/,
   });
   await upload.click();
   await expect(upload).toBeDisabled();
+  await expect(upload).toHaveAttribute("aria-busy", "true");
   expect(uploads).toBe(1);
   release();
   await expect(page.getByRole("dialog", { name: "แจ้งเตือน" })).toContainText(

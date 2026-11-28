@@ -3,10 +3,13 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common/pipes/validation.pipe';
+import { readHttpConfig } from './config/http.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const http = readHttpConfig();
   app.setGlobalPrefix('api/v1');
+  app.enableShutdownHooks();
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -17,16 +20,9 @@ async function bootstrap() {
     }),
   );
 
-  // ✅ แก้ไขส่วน CORS ให้สมบูรณ์
-  app.enableCors({
-    origin: 'http://localhost:3001', // พอร์ต Next.js
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
-    allowedHeaders: 'Content-Type, Accept, Authorization', // 🔥 ต้องมี Authorization ตรงนี้
-  });
+  app.enableCors(http.cors);
 
-  // ใช้พอร์ตจาก env หรือ 3000
-  await app.listen(process.env.PORT ?? 3000);
-  console.log(`🚀 Server is running on: http://localhost:3000/api/v1`);
+  await app.listen(http.port, http.host);
+  console.log(`EasyApartment API listening at ${await app.getUrl()}/api/v1`);
 }
-bootstrap();
+void bootstrap();

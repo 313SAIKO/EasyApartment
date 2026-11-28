@@ -20,3 +20,6 @@ dist
 # Python skill validation
 __pycache__/
 *.pyc
+
+# Local design exploration and machine-specific verification artifacts
+/output/

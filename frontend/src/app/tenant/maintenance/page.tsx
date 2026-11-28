@@ -1,14 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, X, Wrench } from "lucide-react";
+import { Upload, X, Wrench, ImagePlus, Info } from "lucide-react";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { uiError } from "@/lib/ui-error";
+import { PageHeader } from "@/components/ui";
 import ModalAlert from "@/components/ModalAlert";
 
-const priorities = ["high", "medium", "low"] as const;
-type Priority = (typeof priorities)[number];
-
+const priorities = [
+  { value: "high", label: "เร่งด่วน", description: "กระทบการใช้งานหลัก" },
+  { value: "medium", label: "ปกติ", description: "ควรตรวจสอบและแก้ไข" },
+  { value: "low", label: "ไม่เร่งด่วน", description: "ยังใช้งานส่วนอื่นได้" },
+] as const;
+type Priority = (typeof priorities)[number]["value"];
 export default function MaintenancePage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
@@ -18,31 +22,33 @@ export default function MaintenancePage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
-  const [alertType, setAlertType] = useState<"success" | "error" | "info">("info");
+  const [alertType, setAlertType] = useState<"success" | "error" | "info">(
+    "info",
+  );
   const [alertMessage, setAlertMessage] = useState("");
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-        setAlertType("error"); setAlertMessage("กรุณาเลือกรูป JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB"); setAlertOpen(true); e.target.value = ""; return;
-      }
-      setImage(file);
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setAlertType("error");
+      setAlertMessage("กรุณาเลือกรูป JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB");
+      setAlertOpen(true);
+      event.target.value = "";
+      return;
     }
+    setImage(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result as string);
+    reader.readAsDataURL(file);
   };
-
   const removeImage = () => {
     if (fileInput.current) fileInput.current.value = "";
     setImage(null);
     setImagePreview(null);
   };
-
   const handleSubmit = async () => {
     if (loading) return;
     if (!title.trim() || !description.trim()) {
@@ -51,37 +57,26 @@ export default function MaintenancePage() {
       setAlertOpen(true);
       return;
     }
-
     try {
       setLoading(true);
-
       const formData = new FormData();
       formData.append("title", title);
       formData.append("description", description);
       formData.append("priority", priority);
-
-      if (image) {
-        formData.append("images", image);
-      }
-
+      if (image) formData.append("images", image);
       await fetchWithAuth("/maintenance", {
         method: "POST",
         data: formData,
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
+        headers: { "Content-Type": "multipart/form-data" },
       });
-
       setAlertType("success");
       setAlertMessage("ส่งคำร้องแจ้งซ่อมเรียบร้อยแล้ว");
       setAlertOpen(true);
-
       setTitle("");
       setDescription("");
       setPriority("medium");
       removeImage();
-    } catch (error: any) {
-      console.error("Maintenance error:", error);
+    } catch (error) {
       setAlertType("error");
       setAlertMessage(uiError(error, "ส่งคำร้องแจ้งซ่อมไม่สำเร็จ"));
       setAlertOpen(true);
@@ -89,128 +84,157 @@ export default function MaintenancePage() {
       setLoading(false);
     }
   };
-
-  const priorityStyles: Record<Priority, string> = {
-    high: "bg-yellow-100 text-yellow-700 border-yellow-300",
-    medium: "bg-indigo-100 text-indigo-600 border-indigo-300",
-    low: "bg-gray-100 text-gray-700 border-gray-300",
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-white to-blue-100 p-4 sm:p-8 flex justify-center items-start">
-      <div className="w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="bg-blue-100 p-2 rounded-xl text-blue-600">
-            <Wrench size={24} />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-800">
-            แจ้งซ่อมบำรุง
-          </h1>
-        </div>
-
-        <p className="text-sm text-gray-500 mb-8 ml-14">
-          แจ้งปัญหาการใช้งานหรืออุปกรณ์ชำรุดภายในห้องพัก
-        </p>
-
-        <div className="space-y-5">
-          {/* Title */}
+    <div className="ea-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <PageHeader
+        eyebrow="บริการสำหรับผู้เช่า"
+        title="แจ้งซ่อมบำรุง"
+        description="อธิบายปัญหาภายในห้องพัก พร้อมแนบภาพเพื่อช่วยให้ผู้ดูแลตรวจสอบได้ง่ายขึ้น"
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <form
+          className="ea-panel space-y-6"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSubmit();
+          }}
+        >
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
-              หัวข้อปัญหา *
+            <label htmlFor="maintenance-title" className="ea-label">
+              หัวข้อปัญหา <span className="text-rose-600">*</span>
             </label>
             <input
+              id="maintenance-title"
+              aria-required="true"
+              disabled={loading}
               type="text"
               placeholder="เช่น แอร์ไม่เย็น, ก๊อกน้ำรั่ว"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 p-4"
+              onChange={(event) => setTitle(event.target.value)}
+              className="ea-field w-full"
             />
           </div>
-
-          {/* Description */}
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
-              รายละเอียด *
+            <label htmlFor="maintenance-description" className="ea-label">
+              รายละเอียด <span className="text-rose-600">*</span>
             </label>
             <textarea
+              id="maintenance-description"
+              aria-required="true"
+              aria-describedby="maintenance-description-help"
+              disabled={loading}
               placeholder="อธิบายอาการ..."
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 p-4 resize-none"
-              rows={4}
+              onChange={(event) => setDescription(event.target.value)}
+              className="ea-field w-full resize-y"
+              rows={5}
             />
+            <p id="maintenance-description-help" className="ea-help mt-2">
+              ระบุจุดที่เกิดปัญหา อาการ และช่วงเวลาที่พบ
+            </p>
           </div>
-
-          {/* 🔥 Priority Selector */}
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
-              ระดับความสำคัญ
-            </label>
-
-            <div className="flex flex-wrap gap-3">
+          <fieldset>
+            <legend className="ea-label">ระดับความสำคัญ</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
               {priorities.map((level) => (
                 <button
-                  key={level}
+                  key={level.value}
                   type="button"
-                  onClick={() => setPriority(level)}
-                  className={`px-4 py-2 rounded-xl border font-semibold transition-all ${
-                    priority === level
-                      ? priorityStyles[level]
-                      : "bg-gray-50 border-gray-200 text-gray-500"
-                  }`}
+                  disabled={loading}
+                  onClick={() => setPriority(level.value)}
+                  aria-pressed={priority === level.value}
+                  className={`min-h-20 rounded-xl border p-3 text-left transition-colors ${priority === level.value ? "border-blue-500 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
                 >
-                  {level.toUpperCase()}
+                  <span className="block text-sm font-semibold">
+                    {level.label}
+                  </span>
+                  <span className="mt-1 block text-xs leading-5">
+                    {level.description}
+                  </span>
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* Image Upload */}
+          </fieldset>
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label
+              htmlFor="maintenance-image"
+              className="ea-label flex items-center gap-2"
+            >
+              <ImagePlus size={17} aria-hidden="true" />
               แนบรูปภาพ (ถ้ามี)
             </label>
-
-            {!imagePreview ? (
-              <label className="flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 cursor-pointer">
-                <Upload className="mb-3 text-indigo-400" size={32} />
-                <p className="text-sm font-bold text-indigo-900">
-                  เลือกรูปภาพ
-                </p>
-                <input
-                  ref={fileInput}
-                  disabled={loading}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleImageChange}
-                  className="hidden"
-                />
-              </label>
-            ) : (
-              <div className="relative rounded-2xl overflow-hidden">
+            <input
+              id="maintenance-image"
+              ref={fileInput}
+              disabled={loading}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleImageChange}
+              aria-describedby="maintenance-image-help"
+              className="ea-field w-full file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-blue-700"
+            />
+            <p id="maintenance-image-help" className="ea-help mt-2">
+              JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB
+            </p>
+            {imagePreview && (
+              <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-200">
                 <img
                   src={imagePreview}
-                  alt="Preview"
-                  className="w-full h-48 object-cover"
+                  alt="ภาพปัญหาที่เลือกแนบ"
+                  className="max-h-64 w-full object-contain bg-slate-50"
                 />
                 <button
+                  type="button"
+                  disabled={loading}
+                  aria-label="นำภาพที่แนบออก"
                   onClick={removeImage}
-                  className="absolute top-3 right-3 bg-red-500 text-white p-2 rounded-full"
+                  className="ea-btn ea-btn-secondary absolute right-2 top-2"
                 >
-                  <X size={18} />
+                  <X size={17} aria-hidden="true" />
+                  นำออก
                 </button>
               </div>
             )}
           </div>
-        </div>
-
-        <button
-          onClick={handleSubmit}
-          disabled={loading}
-          className="w-full mt-8 rounded-2xl bg-indigo-600 p-4 text-white font-bold disabled:opacity-60"
-        >
-          {loading ? "กำลังส่ง..." : "ส่งเรื่องแจ้งซ่อม"}
-        </button>
+          <div className="border-t border-slate-100 pt-5">
+            <button
+              type="submit"
+              disabled={loading}
+              aria-busy={loading}
+              className="ea-btn ea-btn-primary w-full sm:w-auto"
+            >
+              <Upload size={17} aria-hidden="true" />
+              {loading ? "กำลังส่ง..." : "ส่งเรื่องแจ้งซ่อม"}
+            </button>
+          </div>
+        </form>
+        <aside className="space-y-4">
+          <section className="ea-panel">
+            <span className="inline-flex rounded-xl bg-blue-50 p-3 text-blue-700">
+              <Wrench size={23} aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-slate-900">
+              รายละเอียดชัด ช่วยตรวจสอบได้เร็วขึ้น
+            </h2>
+            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
+              <li>บอกอุปกรณ์หรือบริเวณที่มีปัญหา</li>
+              <li>อธิบายอาการที่สังเกตได้ ไม่ต้องวินิจฉัยสาเหตุเอง</li>
+              <li>แนบภาพที่เห็นจุดเสียหาย โดยไม่ติดข้อมูลส่วนตัว</li>
+            </ul>
+          </section>
+          <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-600">
+            <Info
+              className="mt-0.5 shrink-0 text-slate-400"
+              size={18}
+              aria-hidden="true"
+            />
+            <p>
+              หลังส่งคำร้องแล้ว ผู้ดูแลจะตรวจสอบข้อมูล หากต้องการติดตามเพิ่มเติม
+              ติดต่อสำนักงานอพาร์ตเมนต์
+            </p>
+          </div>
+        </aside>
       </div>
       <ModalAlert
         open={alertOpen}
