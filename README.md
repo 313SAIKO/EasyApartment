@@ -6,7 +6,9 @@ A full-stack apartment management application for managing rooms, rental contrac
 
 The interface is currently in Thai, including date and currency formatting.
 
-Originally developed as a student team project, EasyApartment is now maintained independently with the team's permission to build full-stack development experience and serve as an internship portfolio project.
+EasyApartment began as a six-person university project. I built the maintenance request workflow, from the REST API to the screens for tenants and staff. I now maintain the project independently with the team's permission. Since taking it on, I have replaced MongoDB with PostgreSQL and Prisma, redesigned the dashboards, and added automated API and browser tests.
+
+[Changes since the team project](#improvements-to-the-original-project) · [Try the project locally](#suggested-walkthrough) · [Testing and CI](#testing-and-ci)
 
 [Backend setup (Thai)](backend/README.md) · [Frontend setup (Thai)](frontend/README.md) · [Deployment guide (Thai)](docs/deployment.md) · [GitHub Actions](https://github.com/313SAIKO/EasyApartment/actions/workflows/ci.yml)
 
