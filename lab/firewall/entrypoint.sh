@@ -15,6 +15,14 @@ for zone in OUTSIDE:10.10.0. DMZ:10.10.10. DATA:10.10.20. SIEM:10.10.40.; do
   [ -n "$dev" ] || { echo "no interface in ${zone#*:}0/24" >&2; exit 1; }
   echo "define IF_$name = \"$dev\"" >> /run/fw/ifaces.nft
 done
+
+# WireGuard VPN for administrators (keys from lab/setup.sh).
+[ -f /etc/wireguard/wg0.conf ] || { echo "missing /etc/wireguard/wg0.conf: run lab/setup.sh" >&2; exit 1; }
+ip link add wg0 type wireguard
+wg setconf wg0 /etc/wireguard/wg0.conf
+ip addr add 10.10.50.1/24 dev wg0
+ip link set wg0 up
+echo 'define IF_VPN = "wg0"' >> /run/fw/ifaces.nft
 cat /run/fw/ifaces.nft
 
 nft -f /etc/fw/ruleset.nft
