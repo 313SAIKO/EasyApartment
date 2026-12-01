@@ -48,4 +48,35 @@ if [ ! -f .generated/internal_users.yml ]; then
       __API_PASSWORD__: process.env.API_PASSWORD });'
   echo "Wrote Wazuh user files to lab/.generated/"
 fi
+if [ ! -f .generated/wg/wg0.conf ]; then
+  mkdir -p .generated/wg
+  node -e '
+    const { generateKeyPairSync, randomBytes } = require("crypto");
+    const fs = require("fs");
+    const b64 = (s) => Buffer.from(s, "base64url").toString("base64");
+    const pair = () => {
+      const { publicKey, privateKey } = generateKeyPairSync("x25519");
+      return { priv: b64(privateKey.export({ format: "jwk" }).d),
+               pub: b64(publicKey.export({ format: "jwk" }).x) };
+    };
+    const fw = pair(), lab = pair(), host = pair();
+    const psk = () => randomBytes(32).toString("base64");
+    const pskLab = psk(), pskHost = psk();
+    const write = (file, text) => fs.writeFileSync(".generated/wg/" + file, text, { mode: 0o600 });
+    // Firewall (wg setconf format: no Address line).
+    write("wg0.conf", [
+      "[Interface]", "PrivateKey = " + fw.priv, "ListenPort = 51820", "",
+      "[Peer]", "# admin container", "PublicKey = " + lab.pub, "PresharedKey = " + pskLab, "AllowedIPs = 10.10.50.2/32", "",
+      "[Peer]", "# administrator on the Docker host (WireGuard app)", "PublicKey = " + host.pub, "PresharedKey = " + pskHost, "AllowedIPs = 10.10.50.3/32", ""].join(String.fromCharCode(10)));
+    write("admin-container.conf", [
+      "[Interface]", "PrivateKey = " + lab.priv, "",
+      "[Peer]", "PublicKey = " + fw.pub, "PresharedKey = " + pskLab, "Endpoint = 10.10.0.2:51820",
+      "AllowedIPs = 10.10.40.0/24", "PersistentKeepalive = 25", ""].join(String.fromCharCode(10)));
+    // Import into the WireGuard app on the machine running Docker Desktop.
+    write("windows-admin.conf", [
+      "[Interface]", "PrivateKey = " + host.priv, "Address = 10.10.50.3/32", "",
+      "[Peer]", "PublicKey = " + fw.pub, "PresharedKey = " + pskHost, "Endpoint = 127.0.0.1:51820",
+      "AllowedIPs = 10.10.40.0/24", "PersistentKeepalive = 25", ""].join(String.fromCharCode(10)));'
+  echo "Wrote WireGuard configs to lab/.generated/wg/"
+fi
 echo "Setup done. Start the lab with: docker compose -f lab/docker-compose.yml up -d --build"

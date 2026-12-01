@@ -3,7 +3,7 @@
 # flow below is one line in docs/security/network-lab.md.
 flush ruleset
 
-include "/run/fw/ifaces.nft"   # IF_OUTSIDE IF_DMZ IF_DATA IF_SIEM
+include "/run/fw/ifaces.nft"   # IF_OUTSIDE IF_DMZ IF_DATA IF_SIEM IF_VPN
 
 define FW_OUTSIDE = 10.10.0.2
 # The Docker host (the lab admin). It owns .1 on every zone bridge, and Docker
@@ -15,6 +15,7 @@ define API        = 10.10.10.11
 define DB         = 10.10.20.10
 define MANAGER    = 10.10.40.10
 define DASHBOARD  = 10.10.40.12
+define VPN_NET    = 10.10.50.0/24   # WireGuard administrators
 
 table ip nat {
   chain prerouting {
@@ -22,11 +23,9 @@ table ip nat {
     # Virtual IPs on the outside address, like port-forwarding on a perimeter firewall.
     iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 3001 dnat to $WEB:3001
     iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 3000 dnat to $API:3000
-    iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 5601 dnat to $DASHBOARD:5601
-    # The same services published on the host's 127.0.0.1 (8001, 8000, 8443).
+    # The same services published on the host's 127.0.0.1 (8001, 8000).
     ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 3001 dnat to $WEB:3001
     ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 3000 dnat to $API:3000
-    ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 5601 dnat to $DASHBOARD:5601
   }
 
   chain postrouting {
@@ -44,7 +43,11 @@ table inet filter {
     iif lo accept
     ct state established,related accept
     ct state invalid drop
-    # Nothing listens on the firewall itself; a scan of it lands here.
+    # WireGuard answers only peers with a valid key, so the port can stay open.
+    udp dport 51820 accept
+    # Management ports without the VPN: logged separately for the SIEM.
+    tcp dport { 5601, 8443, 55000 } log group 1 prefix "FW-DROP mgmt-no-vpn " drop
+    # Nothing else listens on the firewall itself; a scan of it lands here.
     log group 1 prefix "FW-DROP input " drop
   }
 
@@ -59,8 +62,8 @@ table inet filter {
     #    The admin host reaches the same two services through published ports.
     ip saddr $ADMIN_HOST ct status dnat ip daddr $WEB tcp dport 3001 accept
     ip saddr $ADMIN_HOST ct status dnat ip daddr $API tcp dport 3000 accept
-    # 2. SIEM dashboard: only from the admin host, never from the internet.
-    ip saddr $ADMIN_HOST ct status dnat ip daddr $DASHBOARD tcp dport 5601 accept
+    # 2. SIEM dashboard: only through the WireGuard VPN.
+    iifname $IF_VPN ip saddr $VPN_NET ip daddr $DASHBOARD tcp dport 5601 accept
     # 3. DMZ -> data: only the API, only PostgreSQL.
     iifname $IF_DMZ oifname $IF_DATA ip saddr $API ip daddr $DB tcp dport 5432 accept
     # 4. DMZ -> SIEM: the API's log shipper, syslog only.

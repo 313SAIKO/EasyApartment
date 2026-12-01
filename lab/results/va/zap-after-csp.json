@@ -1,0 +1,38 @@
+[
+  {
+    "risk": "Low (Medium)",
+    "plugin": "90004",
+    "name": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10019",
+    "name": "Content-Type Header Missing",
+    "count": 1
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10109",
+    "name": "Modern Web Application",
+    "count": 3
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Non-Storable Content",
+    "count": 5
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable and Cacheable Content",
+    "count": 5
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable but Non-Cacheable Content",
+    "count": 1
+  }
+]

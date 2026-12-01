@@ -138,6 +138,13 @@
     <mitre><id>T1041</id></mitre>
   </rule>
 
+  <rule id="100206" level="8">
+    <if_sid>100200</if_sid>
+    <field name="oob.prefix">mgmt-no-vpn</field>
+    <description>Firewall: management port $(dest_port) contacted from $(src_ip) without the VPN</description>
+    <mitre><id>T1133</id></mitre>
+  </rule>
+
   <!-- Wazuh itself checks for updates; the SIEM zone has no internet by design. -->
   <rule id="100205" level="3">
     <if_sid>100204</if_sid>

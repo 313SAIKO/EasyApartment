@@ -12,7 +12,9 @@
 #
 # Host access goes through the firewall only:
 #   web http://localhost:8001  api http://localhost:8000/api/v1
-#   Wazuh dashboard https://localhost:8443
+#   Wazuh dashboard https://10.10.40.12:5601 through the WireGuard VPN only
+#   (lab/.generated/wg/windows-admin.conf for the WireGuard app, or the
+#   "admin" container: docker compose -f lab/docker-compose.yml --profile admin up -d)
 #
 # Each workload runs in the network namespace of a small "netns" container whose
 # only job is to set the default route to the firewall. The workloads themselves
@@ -50,7 +52,9 @@ services:
     ports:
       - "127.0.0.1:8001:3001"
       - "127.0.0.1:8000:3000"
-      - "127.0.0.1:8443:5601"
+      - "127.0.0.1:51820:51820/udp"   # WireGuard; the dashboard is VPN-only
+    volumes:
+      - ./.generated/wg/wg0.conf:/etc/wireguard/wg0.conf:ro
     restart: unless-stopped
 
   # ---------------------------------------------------------------- DMZ zone
@@ -228,6 +232,18 @@ services:
       - wazuh-dashboard-config:/usr/share/wazuh-dashboard/data/wazuh/config
       - wazuh-dashboard-custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
     depends_on: [wazuh-indexer]
+    restart: unless-stopped
+
+  # ------------------------------------------------- outside: administrator
+  # A workstation that reaches the SIEM dashboard over WireGuard.
+  admin:
+    build: ./admin
+    profiles: [admin]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    networks: { outside: { ipv4_address: 10.10.0.110 } }
+    volumes:
+      - ./.generated/wg/admin-container.conf:/etc/wireguard/wg0.conf:ro
     restart: unless-stopped
 
   # ------------------------------------------------------- outside: attacker

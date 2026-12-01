@@ -31,6 +31,12 @@ compose exec -T api node -e '
     .then(() => console.log("api -> internet: CONNECTED (unexpected)"))
     .catch(() => console.log("api -> internet: blocked"));'
 
+echo "== 9. Management access: the SIEM dashboard without and with the VPN"
+compose exec -T attacker sh -c 'curl -sk -m 5 -o /dev/null https://10.10.0.2:5601/ && echo "attacker -> dashboard: REACHED (unexpected)" || echo "attacker -> dashboard: blocked (no VPN)"'
+compose --profile admin up -d --build admin >/dev/null
+sleep 3
+compose exec -T admin sh -c 'code=$(curl -sk -m 10 -o /dev/null -w "%{http_code}" https://10.10.40.12:5601/); echo "admin over WireGuard -> dashboard: HTTP $code"'
+
 echo "== Waiting 20 s for logs to reach Wazuh"
 sleep 20
 compose exec -T wazuh-manager cat /var/ossec/logs/alerts/alerts.json > results/raw/alerts-all.json

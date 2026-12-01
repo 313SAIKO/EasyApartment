@@ -586,9 +586,26 @@ for (const path of routes) {
   test(`page renders and fits viewport: ${path}`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // Any script, style or image the CSP blocks is a regression.
+    await page.addInitScript(() => {
+      (window as unknown as { cspViolations: string[] }).cspViolations = [];
+      document.addEventListener("securitypolicyviolation", (event) =>
+        (window as unknown as { cspViolations: string[] }).cspViolations.push(
+          `${event.violatedDirective} ${event.blockedURI}`,
+        ),
+      );
+    });
     await setup(page, path.startsWith("/tenant") ? "tenant" : "admin");
-    await page.goto(path);
+    const response = await page.goto(path);
     await page.waitForLoadState("networkidle");
+    const csp = response?.headers()["content-security-policy"] ?? "";
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).not.toContain("unsafe-inline");
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { cspViolations: string[] }).cspViolations,
+      ),
+    ).toEqual([]);
     await expect(page.locator("body")).not.toContainText("EasyProperty");
     await expect(page.locator("body")).not.toContainText(
       "เปิดหน้านี้ไม่สำเร็จ",

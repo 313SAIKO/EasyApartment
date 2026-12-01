@@ -3,9 +3,9 @@
     "rule": "100201",
     "level": 3,
     "mitre": [],
-    "count": 368,
-    "first": "2026-12-01T11:34:56.547+0000",
-    "example": "Firewall: inbound connection from 10.10.0.100 to port 8888 blocked"
+    "count": 356,
+    "first": "2026-12-01T12:49:36.583+0000",
+    "example": "Firewall: inbound connection from 10.10.0.100 to port 139 blocked"
   },
   {
     "rule": "100202",
@@ -13,16 +13,26 @@
     "mitre": [
       "T1046"
     ],
-    "count": 28,
-    "first": "2026-12-01T11:34:56.847+0000",
+    "count": 38,
+    "first": "2026-12-01T12:49:36.861+0000",
     "example": "Firewall: port scan from 10.10.0.100 - 15 blocked ports within 30 s"
+  },
+  {
+    "rule": "100206",
+    "level": 8,
+    "mitre": [
+      "T1133"
+    ],
+    "count": 7,
+    "first": "2026-12-01T12:49:37.065+0000",
+    "example": "Firewall: management port 8443 contacted from 10.10.0.100 without the VPN"
   },
   {
     "rule": "100101",
     "level": 5,
     "mitre": [],
     "count": 4,
-    "first": "2026-12-01T11:34:58.521+0000",
+    "first": "2026-12-01T12:49:40.055+0000",
     "example": "EasyApartment: failed sign-in (wrong_password) from 10.10.0.100"
   },
   {
@@ -32,7 +42,7 @@
       "T1110"
     ],
     "count": 1,
-    "first": "2026-12-01T11:34:58.771+0000",
+    "first": "2026-12-01T12:49:40.314+0000",
     "example": "EasyApartment: password guessing - 5 failed sign-ins from 10.10.0.100 within 60 s"
   },
   {
@@ -42,7 +52,7 @@
       "T1110"
     ],
     "count": 1,
-    "first": "2026-12-01T11:34:58.774+0000",
+    "first": "2026-12-01T12:49:40.317+0000",
     "example": "EasyApartment: rate limit exceeded by 10.10.0.100 on /api/v1/auth/signin"
   },
   {
@@ -53,7 +63,7 @@
       "T1078"
     ],
     "count": 1,
-    "first": "2026-12-01T11:36:03.955+0000",
+    "first": "2026-12-01T12:50:45.500+0000",
     "example": "EasyApartment: successful sign-in from 10.10.0.100 after password guessing"
   },
   {
@@ -63,7 +73,7 @@
       "T1550"
     ],
     "count": 1,
-    "first": "2026-12-01T11:36:04.138+0000",
+    "first": "2026-12-01T12:50:45.695+0000",
     "example": "EasyApartment: rotated refresh token replayed for user b469ccc7-bb1b-47c7-8eb0-d4ab2487ecd1 from 10.10.0.100"
   },
   {
@@ -71,7 +81,7 @@
     "level": 8,
     "mitre": [],
     "count": 1,
-    "first": "2026-12-01T11:36:04.142+0000",
+    "first": "2026-12-01T12:50:45.698+0000",
     "example": "EasyApartment: session refresh without the CSRF header from 10.10.0.100"
   },
   {
@@ -81,7 +91,7 @@
       "T1190"
     ],
     "count": 1,
-    "first": "2026-12-01T11:36:04.158+0000",
+    "first": "2026-12-01T12:50:45.715+0000",
     "example": "EasyApartment: file disguised as an image uploaded by b469ccc7-bb1b-47c7-8eb0-d4ab2487ecd1 from 10.10.0.100"
   },
   {
@@ -89,7 +99,7 @@
     "level": 5,
     "mitre": [],
     "count": 8,
-    "first": "2026-12-01T11:36:04.162+0000",
+    "first": "2026-12-01T12:50:45.719+0000",
     "example": "EasyApartment: tenant b469ccc7-bb1b-47c7-8eb0-d4ab2487ecd1 denied GET /api/v1/rooms"
   },
   {
@@ -99,7 +109,7 @@
       "T1069"
     ],
     "count": 1,
-    "first": "2026-12-01T11:36:04.177+0000",
+    "first": "2026-12-01T12:50:45.735+0000",
     "example": "EasyApartment: repeated access-denied for user b469ccc7-bb1b-47c7-8eb0-d4ab2487ecd1 - probing for privileges"
   },
   {
@@ -109,7 +119,7 @@
       "T1021"
     ],
     "count": 3,
-    "first": "2026-12-01T11:36:05.760+0000",
+    "first": "2026-12-01T12:50:47.331+0000",
     "example": "Firewall: DMZ host 10.10.10.10 tried to reach the data zone at 10.10.20.10:5432 - lateral movement"
   },
   {
@@ -119,7 +129,7 @@
       "T1041"
     ],
     "count": 7,
-    "first": "2026-12-01T11:36:09.344+0000",
+    "first": "2026-12-01T12:50:50.918+0000",
     "example": "Firewall: internal host 10.10.10.11 tried to connect out to 1.1.1.1:80"
   }
 ]

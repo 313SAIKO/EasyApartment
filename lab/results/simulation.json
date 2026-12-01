@@ -1,42 +1,42 @@
 [
   {
-    "at": "2026-12-01T11:34:58.774Z",
+    "at": "2026-12-01T12:49:40.317Z",
     "step": "password guessing (6 attempts)",
     "expected": "401 x5 then 429",
     "actual": "401,401,401,401,401,429"
   },
   {
-    "at": "2026-12-01T11:36:03.958Z",
+    "at": "2026-12-01T12:50:45.502Z",
     "step": "sign-in with stolen password",
     "expected": 201,
     "actual": 201
   },
   {
-    "at": "2026-12-01T11:36:04.081Z",
+    "at": "2026-12-01T12:50:45.630Z",
     "step": "legitimate refresh",
     "expected": 201,
     "actual": 201
   },
   {
-    "at": "2026-12-01T11:36:04.139Z",
+    "at": "2026-12-01T12:50:45.696Z",
     "step": "replay of the rotated refresh token",
     "expected": 403,
     "actual": 403
   },
   {
-    "at": "2026-12-01T11:36:04.142Z",
+    "at": "2026-12-01T12:50:45.699Z",
     "step": "refresh without CSRF header",
     "expected": 403,
     "actual": 403
   },
   {
-    "at": "2026-12-01T11:36:04.159Z",
+    "at": "2026-12-01T12:50:45.716Z",
     "step": "disguised upload",
     "expected": 400,
     "actual": 400
   },
   {
-    "at": "2026-12-01T11:36:04.180Z",
+    "at": "2026-12-01T12:50:45.737Z",
     "step": "admin endpoint probing (9 requests)",
     "expected": "403 x9",
     "actual": "403,403,403,403,403,403,403,403,403"
