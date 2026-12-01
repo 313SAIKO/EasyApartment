@@ -48,7 +48,7 @@ const invoice = {
     serviceFee: 0,
     grandTotal: 4900,
   },
-  payment: { status: "paid_pending_review", slipUrl: "" },
+  payment: { status: "paid_pending_review", slipUrl: "", slipId: "test-slip-101" },
 };
 const maintenance = {
   _id: id,
@@ -65,9 +65,6 @@ const maintenance = {
 
 type Mode = "normal" | "empty" | "error";
 async function setup(page: Page, role = "admin", mode: Mode = "normal") {
-  await page.addInitScript(() => {
-    localStorage.setItem("accessToken", "ui-test");
-  });
   let profile = { ...tenant, role };
   let currentContract = structuredClone(contract);
   const writes: { path: string; body: any }[] = [];
@@ -77,6 +74,8 @@ async function setup(page: Page, role = "admin", mode: Mode = "normal") {
     const reply = (data: any, status = 200) =>
       route.fulfill({ status, json: data });
     if (path === "/auth/profile") return reply(profile);
+    // The session is restored from the (mocked) httpOnly refresh cookie.
+    if (path === "/auth/refresh") return reply({ access_token: "ui-test" });
     if (request.method() !== "GET") {
       const body = request
         .headers()
@@ -112,6 +111,8 @@ async function setup(page: Page, role = "admin", mode: Mode = "normal") {
       return mode === "empty"
         ? reply({ message: "Not found" }, 404)
         : reply(invoice);
+    if (path === `/invoices/${id}/review-history`)
+      return reply({ historyStartedAt: "2026-11-01T00:00:00Z", reviewEvents: [] });
     if (path === "/rooms") return reply(mode === "empty" ? [] : [room]);
     if (path === "/contracts")
       return reply(mode === "empty" ? [] : [currentContract]);
@@ -215,7 +216,7 @@ for (const [action, status] of [
     await expect(shortcut.getByText("0", { exact: true })).toBeVisible();
     expect(
       writes.filter((write) => write.path === `/invoices/${id}/confirm`),
-    ).toEqual([{ path: `/invoices/${id}/confirm`, body: { status } }]);
+    ).toEqual([{ path: `/invoices/${id}/confirm`, body: { status, expectedSlipId: invoice.payment.slipId } }]);
   });
 }
 
@@ -756,6 +757,78 @@ test("billing validates before writing and submits the selected meters", async (
   await expect(page.getByRole("dialog")).toContainText("สร้างใบแจ้งหนี้สำเร็จ");
   expect(writes.filter((write) => write.path === "/invoices")).toHaveLength(1);
 });
+test("sign-in keeps tokens out of page storage and restores the session from the cookie", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Tokens left by the previous storage model must be removed.
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("accessToken", "legacy-access");
+      localStorage.setItem("refreshToken", "legacy-refresh");
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  const refreshHeaders: Record<string, string>[] = [];
+  const profileAuth: (string | undefined)[] = [];
+  let signedIn = false;
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/api/v1", "");
+    if (path === "/auth/signin") {
+      signedIn = true;
+      return route.fulfill({
+        status: 201,
+        json: { access_token: "memory-only", user: { ...tenant, role: "admin" } },
+      });
+    }
+    if (path === "/auth/refresh") {
+      refreshHeaders.push(request.headers());
+      return signedIn
+        ? route.fulfill({ json: { access_token: "restored" } })
+        : route.fulfill({ status: 401, json: {} });
+    }
+    if (path === "/auth/profile") {
+      profileAuth.push(request.headers().authorization);
+      return signedIn
+        ? route.fulfill({ json: { ...tenant, role: "admin" } })
+        : route.fulfill({ status: 401, json: {} });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  const response = await page.goto("/login");
+  expect(response?.headers()["x-frame-options"]).toBe("DENY");
+  expect(response?.headers()["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  );
+  await page.getByLabel("อีเมล", { exact: true }).fill(tenant.email);
+  await page
+    .getByLabel("รหัสผ่าน", { exact: true })
+    .fill("synthetic-password");
+  // Loading /login already tried to restore a session (none existed).
+  const refreshesBeforeSignIn = refreshHeaders.length;
+  await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  // Sign-in navigates client-side with the in-memory token: no refresh yet.
+  await expect.poll(() => profileAuth.at(-1)).toBe("Bearer memory-only");
+  expect(refreshHeaders).toHaveLength(refreshesBeforeSignIn);
+
+  // A reload loses memory and restores the session from the cookie.
+  await page.reload();
+  await expect.poll(() => profileAuth.at(-1)).toBe("Bearer restored");
+  expect(refreshHeaders.at(-1)?.["x-requested-with"]).toBe("XMLHttpRequest");
+  const stored = await page.evaluate(() => ({
+    local: JSON.stringify(localStorage),
+    session: JSON.stringify(sessionStorage),
+    cookies: document.cookie,
+  }));
+  for (const value of Object.values(stored)) {
+    expect(value).not.toContain("memory-only");
+    expect(value).not.toContain("restored");
+    expect(value).not.toContain("legacy-");
+  }
+});
+
 test("login rejects wrong password with readable error and forgot/back works", async ({
   page,
 }) => {
@@ -829,6 +902,41 @@ test("registration retry reuses the created account after contract failure", asy
   ).toHaveLength(1);
 });
 
+test("invoice review history shows both submissions and reviewers after retry", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/v1/invoices", route => route.fulfill({
+    json: [{ ...invoice, payment: { status: "paid" } }],
+  }));
+  const reviewerA = "22222222-2222-4222-8222-222222222222";
+  const reviewerB = "33333333-3333-4333-8333-333333333333";
+  const historyUrl = `**/api/v1/invoices/${id}/review-history`;
+  let attempts = 0;
+  await page.route(historyUrl, route => {
+    if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: {
+      historyStartedAt: "2026-11-01T00:00:00Z",
+      reviewEvents: [
+        [id, "pending", "paid_pending_review"],
+        [reviewerA, "paid_pending_review", "rejected"],
+        [id, "rejected", "paid_pending_review"],
+        [reviewerB, "paid_pending_review", "paid"],
+      ].map(([actorId, fromStatus, toStatus], i) => ({
+        id: i + 1, actorId, fromStatus, toStatus, recordedAt: `2026-11-02T0${i}:00:00Z`,
+      })),
+    }});
+  });
+  await page.goto("/admin/Invoices");
+  await page.getByRole("button", { name: "ดูรายละเอียดบิล" }).click();
+  const timeline = page.getByRole("region", { name: "ประวัติการตรวจสลิป" });
+  await timeline.getByRole("button", { name: "ลองใหม่" }).click();
+  const rows = timeline.getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+  await expect(rows).toContainText(["ส่งสลิป", "ปฏิเสธสลิป", "ส่งสลิปใหม่", "อนุมัติการชำระเงิน"]);
+  await expect(rows.nth(1)).toContainText(reviewerA);
+  await expect(rows.nth(3)).toContainText(reviewerB);
+  await expect(rows.nth(1).locator("time")).toHaveAttribute("datetime", "2026-11-02T01:00:00Z");
+});
+
 test("invoice search, detail and failed approval preserve the open detail", async ({
   page,
 }) => {
@@ -841,6 +949,7 @@ test("invoice search, detail and failed approval preserve the open detail", asyn
   await page.getByRole("button", { name: "ดูรายละเอียดบิล" }).click();
   const detail = page.getByRole("dialog", { name: "รายละเอียด", exact: true });
   await expect(detail).toBeVisible();
+  await expect(detail.getByText("ยังไม่มีรายการส่งหรือตรวจสลิปหลังวันเริ่มเก็บประวัติ")).toBeVisible();
   await detail.getByRole("button", { name: "อนุมัติการชำระเงิน" }).click();
   await expect(page.getByRole("dialog", { name: "แจ้งเตือน" })).toContainText(
     "เซิร์ฟเวอร์ขัดข้อง",
@@ -957,9 +1066,6 @@ test("report download, recovery validation and logout work", async ({
   await page.getByRole("button", { name: "ออกจากระบบ", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(writes.some((write) => write.path === "/auth/logout")).toBe(true);
-  expect(
-    await page.evaluate(() => localStorage.getItem("accessToken")),
-  ).toBeNull();
 });
 
 test("profile request failure offers retry without discarding the session", async ({
@@ -972,9 +1078,6 @@ test("profile request failure offers retry without discarding the session", asyn
   await page.goto("/admin");
   await expect(page.getByRole("button", { name: "ลองใหม่" })).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
-  expect(await page.evaluate(() => localStorage.getItem("accessToken"))).toBe(
-    "ui-test",
-  );
 });
 
 test("password form validates confirmation and reports an incorrect current password", async ({
@@ -982,7 +1085,7 @@ test("password form validates confirmation and reports an incorrect current pass
 }) => {
   await setup(page, "tenant");
   await page.route("**/api/v1/users/me/password", (route) =>
-    route.fulfill({ status: 401, json: { message: "Incorrect password" } }),
+    route.fulfill({ status: 400, json: { message: "Incorrect password" } }),
   );
   await page.goto("/tenant/account");
   const save = page.getByRole("button", {

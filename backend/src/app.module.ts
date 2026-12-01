@@ -15,6 +15,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { HealthModule } from './health/health.module';
+import { SecurityLogModule } from './security/security-log.module';
 
 // 1. เพิ่มบรรทัด Import ตรงนี้ (เช็คชื่อโฟลเดอร์ให้ตรงกับของเพื่อนนะ dashboard_Admin หรือ dashboard_admin)
 import { DashboardAdminModule } from './dashboard_Admin/dashboard_admin.module';
@@ -25,15 +26,18 @@ import { DashboardAdminModule } from './dashboard_Admin/dashboard_admin.module';
       isGlobal: true,
     }),
 
+    // Per client IP. One admin page load makes several API calls, so the
+    // general limit allows normal use; sign-in has its own 5 per minute.
     ThrottlerModule.forRoot({
       throttlers: [
         {
           ttl: 60_000,
-          limit: 10,
+          limit: 120,
         },
       ],
     }),
 
+    SecurityLogModule,
     UsersModule,
     AuthModule,
     UploadModule,

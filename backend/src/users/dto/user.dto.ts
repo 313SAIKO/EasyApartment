@@ -1,4 +1,5 @@
 import {
+  Equals,
   IsEmail,
   IsIn,
   IsString,
@@ -18,17 +19,16 @@ class ProfileDto {
   @IsString()
   idCardNumber: string;
 
+  // Kept for request compatibility. Avatars are set only by POST /upload/avatars.
   @IsOptional()
-  @IsString()
-  avatarUrl?: string | null;
+  @Equals(null, { message: 'avatarUrl must be uploaded by the account owner' })
+  avatarUrl?: null;
 
   @IsOptional()
-  @IsString()
-  avatarPublicId?: string | null;
-  // avatar: {
-  //   url: string | null;
-  //   publicId: string | null;
-  // };
+  @Equals(null, {
+    message: 'avatarPublicId must be uploaded by the account owner',
+  })
+  avatarPublicId?: null;
 
   @IsOptional()
   @IsDateString()

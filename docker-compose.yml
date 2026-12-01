@@ -1,0 +1,96 @@
+# Local demo stack: PostgreSQL, migrations + demo data, NestJS API, Next.js web.
+#   cp .env.example .env   # then fill in the secrets
+#   docker compose up --build
+# Web: http://localhost:3001  API: http://localhost:3000/api/v1
+# Ports are published on 127.0.0.1 only; the database is never published.
+name: easyapartment
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: easyapartment_dev
+      POSTGRES_USER: easyapartment
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U easyapartment -d easyapartment_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Runs once per `up`: applies SQL migrations, then the idempotent demo seed.
+  migrate:
+    build:
+      context: ./backend
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://easyapartment:${POSTGRES_PASSWORD}@db:5432/easyapartment_dev
+      SEED_PASSWORD: ${SEED_PASSWORD:?Set SEED_PASSWORD (12+ characters) in .env}
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    <<: *hardening
+
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      DATABASE_URL: postgresql://easyapartment:${POSTGRES_PASSWORD}@db:5432/easyapartment_dev
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
+      JWT_ACCESS_EXPIRATION: "900"
+      JWT_REFRESH_EXPIRATION: "604800"
+      HOST: 0.0.0.0
+      PORT: "3000"
+      CORS_ORIGINS: http://localhost:3001,http://127.0.0.1:3001
+      # Web and API are both on localhost (same site), so Lax works over HTTP.
+      REFRESH_COOKIE_SAME_SITE: lax
+      SECURITY_LOG_KEY: ${SECURITY_LOG_KEY:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [data, web]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    <<: *hardening
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks: [web]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    <<: *hardening
+    tmpfs: [/tmp, "/app/.next/cache:uid=1000,gid=1000"]
+
+networks:
+  # No route out of this network: only the API and the migration job reach the database.
+  data:
+    internal: true
+  web: {}
+
+volumes:
+  db-data:

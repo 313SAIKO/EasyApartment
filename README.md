@@ -16,6 +16,16 @@ EasyApartment began as a six-person university project. I built the maintenance 
 
 *Screenshots use synthetic accounts and test data to demonstrate the interface. They do not contain real tenant records.*
 
+## Case study — payment review history
+
+When a tenant resubmitted a payment slip, the invoice used to lose the previous reviewer's ID and review time. Administrators can now open an invoice and follow each submission, rejection and approval. The history records who changed the status and when. It starts at rollout for existing invoices and at creation for new ones.
+
+The case study follows one disputed payment from the original risk through access rules, implementation and acceptance checks. [Read the case study and verification results (Thai)](docs/payment-review-scope.md) · [View the administrator's screen with sample data](docs/screenshots/invoice-review-history.png)
+
+## Security assessment
+
+A self-assessment against OWASP Top 10 found 15 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, vulnerable production dependencies, and missing security event logging. Fourteen are fixed and one is partly fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Security events are written as JSON lines for a SIEM ([event reference](docs/security/security-events.md)). Four low-severity or informational items remain open. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
+
 ## Features
 
 | Role | Capabilities |
@@ -41,6 +51,7 @@ The administrator dashboard brings payment reviews, maintenance requests, and in
 - Migrated persistence from MongoDB to **PostgreSQL and Prisma**, with SQL migrations and demo seed data.
 - Added role-based authorization and ownership checks so tenants can access only their own records.
 - Implemented session revocation on logout and password changes, together with refresh token rotation.
+- Hardened authentication and uploads: no public self-registration, one sign-in error for unknown emails and wrong passwords, refresh tokens in an HttpOnly cookie instead of `localStorage`, image type checks from file bytes, and security headers on the API and web app.
 - Improved consistency across rooms, contracts, and invoices, including preventing multiple active contracts for one room and restoring meter readings when the latest eligible invoice is deleted.
 - Redesigned the interface with task-focused cards, clear status indicators, keyboard support, responsive layouts, reduced-motion support, and loading, empty, error, and retry states.
 - Added automated tests and **GitHub Actions** builds and checks for pushes and pull requests.
@@ -58,6 +69,26 @@ The administrator dashboard brings payment reviews, maintenance requests, and in
 
 <a id="local-setup"></a>
 
+## Run with Docker
+
+Requirements: Docker with Compose v2.
+
+```sh
+cp .env.example .env        # fill in the secrets; .env is not committed
+docker compose up --build
+```
+
+Open [http://localhost:3001](http://localhost:3001). Compose starts the stack in this order:
+
+1. PostgreSQL 18 starts.
+2. A one-off job applies the migrations and creates the demo data.
+3. The API starts at `http://localhost:3000/api/v1`.
+4. The web app starts.
+
+`docker compose down` stops the stack and keeps the data. Adding `-v` also removes the database volume.
+
+The compose file keeps the database on an internal network that is not published to the host, and publishes the API and web app on `127.0.0.1` only. Containers run as a non-root user with a read-only filesystem, all Linux capabilities dropped, and `no-new-privileges`. The API writes [security events](docs/security/security-events.md) to `docker compose logs api`.
+
 ## Local setup
 
 Requirements: **Node.js 24**, npm, and **PostgreSQL 18**.
@@ -67,7 +98,7 @@ Requirements: **Node.js 24**, npm, and **PostgreSQL 18**.
 3. Follow the [frontend setup guide](frontend/README.md) to configure the API URL and start the application.
 4. Open [http://localhost:3001](http://localhost:3001).
 
-Demo accounts use the initial password configured through `SEED_PASSWORD` in your untracked `backend/.env` file:
+Demo accounts use the initial password configured through `SEED_PASSWORD` in your untracked `.env` file (`backend/.env` for the local setup):
 
 | Account | Demo scenario |
 | --- | --- |

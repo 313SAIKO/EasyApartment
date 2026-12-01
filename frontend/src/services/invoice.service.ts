@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import type { InvoiceReviewHistory } from "@/types/invoice";
 
 const API = api;
 
@@ -15,6 +16,14 @@ export const invoiceService = {
 
   getInvoiceById: async (id: string) => {
     const res = await API.get(`/invoices/${id}`);
+    return res.data;
+  },
+
+  getReviewHistory: async (id: string, signal: AbortSignal) => {
+    const res = await API.get<InvoiceReviewHistory>(
+      `/invoices/${id}/review-history`,
+      { signal },
+    );
     return res.data;
   },
 
@@ -37,8 +46,15 @@ export const invoiceService = {
     return res.data;
   },
 
-  confirmInvoice: async (id: string, status: "paid" | "rejected") => {
-    const res = await API.patch(`/invoices/${id}/confirm`, { status });
+  confirmInvoice: async (
+    id: string,
+    status: "paid" | "rejected",
+    expectedSlipId?: string,
+  ) => {
+    const res = await API.patch(`/invoices/${id}/confirm`, {
+      status,
+      expectedSlipId,
+    });
     return res.data;
   },
 

@@ -1,4 +1,5 @@
 import {
+  Max,
   IsNotEmpty,
   IsString,
   IsNumber,
@@ -9,10 +10,12 @@ import {
   IsDefined,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { METER_MAX, MONEY_MAX } from '../../database/limits';
 
 class MeterCurrentDto {
   @IsNumber()
   @Min(0)
+  @Max(METER_MAX)
   current: number;
 }
 
@@ -31,10 +34,12 @@ class MetersDto {
 class AmountsDto {
   @IsNumber()
   @Min(0)
+  @Max(MONEY_MAX)
   rent: number;
 
   @IsNumber()
   @Min(0)
+  @Max(MONEY_MAX)
   serviceFee: number;
 }
 

@@ -28,7 +28,7 @@
 
 ## ขอบเขตการปรับจากต้นทาง
 
-- ยึดเวอร์ชันใน lockfile ของโปรเจกต์ จุดเริ่มต้นที่ตรวจคือ Prisma 7.4.1, Next 16.1.6, React 19.2.3 และ PostgreSQL 18 ไม่ใช้ Prisma 8 setup หรือ init ใหม่ตามตัวอย่าง upstream
+- ยึดเวอร์ชันใน lockfile ของโปรเจกต์ จุดเริ่มต้นที่ตรวจคือ Prisma 7.10.1, Next 16.4.6, React 19.2.3 และ PostgreSQL 18 (อัปเกรดจาก Prisma 7.4.1 และ Next 16.1.6 เพื่อแก้ช่องโหว่เมื่อ 1 ธ.ค. 2026) ไม่ใช้ Prisma 8 setup หรือ init ใหม่ตามตัวอย่าง upstream
 - รักษา NestJS JWT, RBAC, ownership, refresh rotation และ logout เดิม ตัวอย่าง Supabase Auth/RLS ต้องออกแบบเพิ่มให้ตรง UUID และ pooled connections ก่อนใช้
 - Playwright CLI เป็นวิธีสำรวจเมื่อสภาพแวดล้อมอนุญาตเท่านั้น ไม่ได้เพิ่ม CLI package หรือ browser runtime เข้า dependencies; Playwright Test ของโปรเจกต์เป็น regression runner
 - Impeccable ใช้เฉพาะแนวทางปรับ UI ไม่มี binary, downloader, live Apply, hooks หรือโหมดข้าม sandbox

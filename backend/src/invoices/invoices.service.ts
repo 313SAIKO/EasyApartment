@@ -5,7 +5,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { PaymentStatus, Prisma } from '@prisma/client';
 import { isUUID } from 'class-validator';
 import { PrismaService } from '../database/prisma.service';
 import { roomResponse, tenantResponse } from '../database/responses';
@@ -134,24 +134,26 @@ export class InvoicesService {
     if (!file) throw new BadRequestException('File is required');
     const upload = await this.uploadService.uploadImage(file, 'invoice-slips');
     try {
-      const updated = await this.db.invoice.updateMany({
-        where: {
+      await this.recordReviewTransition(
+        {
           id,
           tenantId,
-          status: invoice.status,
           updatedAt: invoice.updatedAt,
         },
-        data: {
-          status: 'paid_pending_review',
+        {
+          actorId: tenantId,
+          fromStatus: invoice.status,
+          toStatus: 'paid_pending_review',
+        },
+        {
           slipUrl: upload.secure_url,
           slipId: upload.public_id,
           paidAt: new Date(paidAt),
           confirmedAt: null,
           confirmedById: null,
         },
-      });
-      if (updated.count !== 1)
-        throw new ConflictException('Invoice changed; reload and retry');
+        'Invoice changed; reload and retry',
+      );
     } catch (error) {
       await this.uploadService
         .deleteImage(upload.public_id)
@@ -165,15 +167,71 @@ export class InvoicesService {
     return this.findOne(id, { sub: tenantId, role: 'tenant', email: '' });
   }
 
-  async confirm(id: string, adminId: string, status: 'paid' | 'rejected') {
+  async confirm(
+    id: string,
+    adminId: string,
+    status: 'paid' | 'rejected',
+    expectedSlipId?: string,
+  ) {
     if (!isUUID(id)) throw new NotFoundException('Invoice not found');
-    const result = await this.db.invoice.updateMany({
-      where: { id, status: 'paid_pending_review' },
-      data: { status, confirmedById: adminId, confirmedAt: new Date() },
-    });
-    if (!result.count)
-      throw new ConflictException('Invoice is not awaiting review');
+    await this.recordReviewTransition(
+      { id, slipId: expectedSlipId ?? undefined },
+      { actorId: adminId, fromStatus: 'paid_pending_review', toStatus: status },
+      { confirmedById: adminId, confirmedAt: new Date() },
+      expectedSlipId
+        ? 'Invoice changed; reload and retry'
+        : 'Invoice is not awaiting review',
+    );
     return this.findOne(id, { sub: adminId, role: 'admin', email: '' });
+  }
+
+  private async recordReviewTransition(
+    invoice: {
+      id: string;
+      tenantId?: string;
+      updatedAt?: Date;
+      slipId?: string;
+    },
+    transition: {
+      actorId: string;
+      fromStatus: PaymentStatus;
+      toStatus: PaymentStatus;
+    },
+    changes: Prisma.InvoiceUncheckedUpdateManyInput,
+    conflictMessage: string,
+  ) {
+    await this.db.$transaction(async (tx) => {
+      const updated = await tx.invoice.updateMany({
+        where: { ...invoice, status: transition.fromStatus },
+        data: { ...changes, status: transition.toStatus },
+      });
+      if (updated.count !== 1) throw new ConflictException(conflictMessage);
+      await tx.invoiceReviewEvent.create({
+        data: { invoiceId: invoice.id, ...transition },
+      });
+    });
+  }
+
+  async reviewHistory(id: string) {
+    if (!isUUID(id)) throw new NotFoundException('Invoice not found');
+    const invoice = await this.db.invoice.findUnique({
+      where: { id },
+      select: {
+        historyStartedAt: true,
+        reviewEvents: {
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            actorId: true,
+            fromStatus: true,
+            toStatus: true,
+            recordedAt: true,
+          },
+        },
+      },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    return invoice;
   }
 
   async findAll() {

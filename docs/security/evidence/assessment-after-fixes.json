@@ -1,0 +1,850 @@
+[
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /rooms as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /rooms as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /rooms as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /rooms as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts/:id as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts/:id as tenantB",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts/:id as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts/:id as tenantA",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /contracts/:id as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id as tenantB",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id as tenantA",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id/review-history as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id/review-history as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id/review-history as tenantB",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id/review-history as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /invoices/:id/review-history as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /maintenance as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /maintenance as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /maintenance as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /maintenance as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/summary as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/summary as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/summary as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/summary as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/reports?period=2026-11 as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/reports?period=2026-11 as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/reports?period=2026-11 as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "GET /dashboard-admin/reports?period=2026-11 as admin",
+    "expected": "200",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /maintenance/:id/status as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /maintenance/:id/status as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /maintenance/:id/status as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "DELETE /maintenance/:id as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "DELETE /maintenance/:id as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "DELETE /maintenance/:id as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/confirm as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/confirm as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/confirm as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/delete as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/delete as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /invoices/:id/delete as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/create-user as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/create-user as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/create-user as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/reset-tenant-password as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/reset-tenant-password as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /users/admin/reset-tenant-password as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /rooms as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /rooms as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "POST /rooms as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /contracts/:id as anon",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /contracts/:id as tenantA",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "PATCH /contracts/:id as staff",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "tenant B uploads a slip to tenant A's invoice",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "validly signed token claiming role=admin for a tenant",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "mass assignment: role in profile update",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "admin sets another file as a new account avatar",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "client-chosen avatar public ID (arbitrary file deletion)",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AC",
+    "category": "A01 Access control",
+    "test": "slip upload through the avatar route",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A02 Cryptographic failures",
+    "test": "JWT with alg=none",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A02 Cryptographic failures",
+    "test": "JWT signed with a guessed secret",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A02 Cryptographic failures",
+    "test": "access route with a token signed by the refresh secret",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "refresh token absent from the sign-in body",
+    "expected": "undefined",
+    "actual": "undefined",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "refresh cookie flags",
+    "expected": "HttpOnly; SameSite=Lax; Path=/api/v1/auth",
+    "actual": "HttpOnly; SameSite=Lax; Path=/api/v1/auth",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "refresh with the cookie but without X-Requested-With (CSRF)",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "refresh token used as an access token",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "user enumeration: unknown email vs wrong password",
+    "expected": "same",
+    "actual": "same",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "timing: median unknown 49 ms vs known 50 ms",
+    "expected": "within 30%",
+    "actual": "within 30%",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "public self-registration",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "change password without the current password",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "change password with a wrong current password",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "AU",
+    "category": "A07 Authentication",
+    "test": "new password shorter than 8 characters",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "IN",
+    "category": "A03 Injection",
+    "test": "SQL injection in sign-in email",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "IN",
+    "category": "A03 Injection",
+    "test": "operator object in sign-in (NoSQL-style)",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "IN",
+    "category": "A03 Injection",
+    "test": "SQL injection in a route ID",
+    "expected": "404",
+    "actual": "404",
+    "pass": true
+  },
+  {
+    "id": "IN",
+    "category": "A03 Injection",
+    "test": "stored XSS payload kept as plain text in the database",
+    "expected": "stored as text",
+    "actual": "stored as text",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "invoice with meter readings lower than the last reading",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "negative rent",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "rent larger than the Decimal(12,2) column",
+    "expected": "400,409",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "second invoice for the same contract and month",
+    "expected": "409",
+    "actual": "409",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "second active contract for an occupied room",
+    "expected": "409",
+    "actual": "409",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "contract that ends before it starts",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "approve an invoice that has no slip",
+    "expected": "409",
+    "actual": "409",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "web shell disguised as a .png slip",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "SVG (script-capable) maintenance photo",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "BL",
+    "category": "A04 Insecure design",
+    "test": "tenant closes their own maintenance request",
+    "expected": "403",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "X-Powered-By header",
+    "expected": "absent",
+    "actual": "absent",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "CORS preflight from an unlisted origin",
+    "expected": "no allow-origin",
+    "actual": "no allow-origin",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "malformed JSON body reveals no stack trace",
+    "expected": "no stack",
+    "actual": "no stack",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "change password with an empty body",
+    "expected": "400",
+    "actual": "400",
+    "pass": true
+  },
+  {
+    "id": "RL",
+    "category": "A07 Authentication",
+    "test": "brute force: 7 wrong sign-ins in a minute -> 401,401,401,401,401,429,429",
+    "expected": "429",
+    "actual": "429",
+    "pass": true
+  },
+  {
+    "id": "RL",
+    "category": "A07 Authentication",
+    "test": "bypass the limit with a forged X-Forwarded-For",
+    "expected": "429",
+    "actual": "429",
+    "pass": true
+  },
+  {
+    "id": "RL",
+    "category": "A05 Security misconfiguration",
+    "test": "normal use: 15 authenticated GETs in a minute -> first 429 at request 1 incl. sign-in",
+    "expected": "no 429",
+    "actual": "no 429",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "API headers: CSP, nosniff, frame, HSTS",
+    "expected": "all set",
+    "actual": "all set",
+    "pass": true
+  },
+  {
+    "id": "MC",
+    "category": "A05 Security misconfiguration",
+    "test": "web headers: frame-ancestors, nosniff, X-Frame-Options",
+    "expected": "all set",
+    "actual": "all set",
+    "pass": true
+  },
+  {
+    "id": "IN",
+    "category": "A03 Injection",
+    "test": "stored XSS in maintenance title and tenant name across 4 admin pages",
+    "expected": "rendered as text, not run",
+    "actual": "rendered as text, not run",
+    "pass": true
+  }
+]

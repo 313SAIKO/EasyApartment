@@ -19,7 +19,7 @@ type AuthContextType = {
   setUser: React.Dispatch<React.SetStateAction<User>>
   error: string
   loading: boolean
-  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>
+  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string; role?: string }>
   logout: () => Promise<void>
 }
 
@@ -34,7 +34,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const loadUser = async () => {
       try {
-        if (!localStorage.getItem("accessToken") && !localStorage.getItem("refreshToken")) return
+        // The api client restores the session from the httpOnly refresh cookie.
         const { data } = await api.get('/auth/profile')
         setUser(data?.user ? data.user : data)
       } catch (err) {
@@ -51,8 +51,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const login = async (email: string, password: string) => {
     const result = await signIn(email, password)
     if (!result.user) return { ok: false, message: result.error }
-    setUser(result.user)
-    return { ok: true }
+    // Load the full profile with the in-memory token, so the caller can route
+    // without a full page load (which would spend a refresh-token rotation).
+    try {
+      const { data } = await api.get('/auth/profile')
+      setUser(data?.user ? data.user : data)
+    } catch {
+      setUser(result.user)
+    }
+    setError("")
+    setLoading(false)
+    return { ok: true, role: result.user.role }
   }
 
   const logout = async () => {

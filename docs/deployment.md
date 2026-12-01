@@ -34,6 +34,8 @@
 | `SEED_PASSWORD` | ค่าลับอย่างน้อย 12 ตัวอักษรสำหรับบัญชีสาธิต |
 | `CORS_ORIGINS` | URL HTTPS ของหน้าเว็บ ไม่มี path; หลาย origin คั่นด้วย comma |
 | `HOST` | `0.0.0.0` |
+| `TRUST_PROXY` | `1` เพื่ออ่าน IP ผู้ใช้จาก `X-Forwarded-For` ที่ load balancer ของ Render ใส่ให้ ถ้าไม่ตั้ง ผู้ใช้ทุกคนจะใช้โควตา rate limit ร่วมกัน |
+| `REFRESH_COOKIE_SAME_SITE` | `none` เมื่อหน้าเว็บกับ API อยู่ต่าง site เช่น subdomain ของ `onrender.com` คนละตัว ถ้าใช้โดเมนของตัวเองแบบ `app.` กับ `api.` ให้ใช้ `lax` |
 | `PORT` | ใช้ค่าที่ Render กำหนด |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | เพิ่มใน API เมื่อต้องการทดสอบอัปโหลดจริง |
 
@@ -43,11 +45,13 @@ Seed ทำงานเฉพาะฐานชื่อ `easyapartment_dev` แ
 
 บัญชีสาธิตคือ `admin@example.test`, `tenant1@example.test` และ `tenant2@example.test` ใช้รหัสจาก `SEED_PASSWORD` ที่เจ้าของดูได้ในหน้าตั้งค่าของ Render เก็บรหัสนี้แยกจาก repository และไม่ใช้รหัสหรือบัญชีของระบบจริง
 
+**Cookie ข้าม site** `onrender.com` อยู่ใน Public Suffix List บริการเว็บกับ API จึงนับเป็นคนละ site และ cookie แบบ `SameSite=None` เป็น cookie ของบุคคลที่สาม เบราว์เซอร์ที่บล็อก cookie บุคคลที่สาม เช่น Safari จะไม่ส่ง cookie นี้ ผู้ใช้จะเข้าสู่ระบบได้แต่ต้องเข้าใหม่เมื่อโหลดหน้าซ้ำหรือเมื่อ access token หมดอายุ 15 นาที ถ้าต้องการให้ทุกเบราว์เซอร์จำ session ได้ ให้ผูกโดเมนของตัวเองให้หน้าเว็บกับ API อยู่ site เดียวกันแล้วตั้งเป็น `lax`
+
 ## ยืนยันหลังเผยแพร่
 
 1. URL หน้าเว็บเปิด `/login` ได้และแสดงดีไซน์ล่าสุด
 2. URL API เปิด `/api/v1/health` ได้และคืน `{"status":"ok"}`
-3. เข้าบัญชีผู้ดูแลและผู้เช่าจริง ตรวจห้อง บิล รายงาน และ logout
+3. เข้าบัญชีผู้ดูแลและผู้เช่าจริง ตรวจห้อง บิล รายงาน และ logout โหลดหน้าซ้ำแล้วยังเข้าสู่ระบบอยู่ ตรวจใน DevTools ว่า cookie `ea_refresh` เป็น HttpOnly และ `localStorage` ไม่มี token
 4. ทดสอบ tenant A อ่านหรือแก้ข้อมูล tenant B ไม่ได้
 5. ถ้าตั้ง Cloudinary แล้ว ให้ส่งภาพทดสอบจากหน้าเว็บและตรวจผลจริง ไม่ถือว่า API จำลองยืนยันการอัปโหลดแล้ว
 

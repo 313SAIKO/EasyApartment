@@ -1,4 +1,5 @@
 import {
+  Max,
   IsString,
   IsNumber,
   IsInt,
@@ -10,6 +11,7 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { METER_MAX, MONEY_MAX } from '../../database/limits';
 
 /* ============================= */
 /* ENUMS */
@@ -35,10 +37,12 @@ export enum RoomStatus {
 export class LastMeterReadingDto {
   @IsNumber()
   @Min(0)
+  @Max(METER_MAX)
   water: number;
 
   @IsNumber()
   @Min(0)
+  @Max(METER_MAX)
   electric: number;
 
   @IsOptional()
@@ -62,6 +66,7 @@ export class CreateRoomDto {
 
   @IsNumber()
   @Min(0)
+  @Max(MONEY_MAX)
   prices: number;
   @IsOptional()
   @IsEnum(RoomStatus)

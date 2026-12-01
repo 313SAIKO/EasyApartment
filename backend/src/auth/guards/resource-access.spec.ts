@@ -20,8 +20,24 @@ import { AuthController } from '../auth.controller';
 import { AuthService } from '../auth.service';
 import { JwtStrategy } from '../strategies/jwt.strategy';
 import { RefreshStrategy } from '../strategies/refresh.strategy';
+import { SecurityLogModule } from '../../security/security-log.module';
+import {
+  SecurityLog,
+  type SecurityEvent,
+} from '../../security/security-log.service';
 
 type TokenPair = { access_token: string; refresh_token: string };
+
+/** Access token from the body, refresh token from the httpOnly cookie. */
+function withCookie(response: request.Response): TokenPair {
+  const cookies = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
+  const refresh = cookies
+    .find((cookie) => cookie.startsWith('ea_refresh='))
+    ?.split(';')[0]
+    .slice('ea_refresh='.length);
+  if (!refresh) throw new Error('Missing refresh cookie');
+  return { access_token: response.body.access_token, refresh_token: refresh };
+}
 
 describe('Apartment resource access', () => {
   const secret = 'resource-access-test-only';
@@ -89,11 +105,13 @@ describe('Apartment resource access', () => {
     refreshTokenHash: null as string | null,
   };
   let app: INestApplication<App>;
+  const events: SecurityEvent[] = [];
 
   beforeAll(async () => {
     user.passwordHash = await hash(credentials.password);
     const moduleRef = await Test.createTestingModule({
       imports: [
+        SecurityLogModule,
         PassportModule,
         ConfigModule.forRoot({
           ignoreEnvFile: true,
@@ -123,6 +141,11 @@ describe('Apartment resource access', () => {
         {
           provide: PrismaService,
           useValue: {
+            $transaction: async (write: (tx: unknown) => Promise<unknown>) =>
+              write({
+                invoice: { updateMany: updateInvoice },
+                invoiceReviewEvent: { create: jest.fn() },
+              }),
             invoice: {
               findFirst,
               findMany: async () =>
@@ -184,6 +207,8 @@ describe('Apartment resource access', () => {
         { provide: UploadService, useValue: { uploadImage, deleteImage } },
       ],
     }).compile();
+    moduleRef.get(SecurityLog).sink = (line) =>
+      events.push(JSON.parse(line) as SecurityEvent);
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
@@ -201,15 +226,46 @@ describe('Apartment resource access', () => {
   });
 
   it('renews access to an invoice and rejects the refresh token after logout', async () => {
+    events.length = 0;
     const http = request(app.getHttpServer());
     const invoicePath = `/api/v1/invoices/${recordA._id}`;
     const refresh = (value: string) =>
-      http.post('/api/v1/auth/refresh').auth(value, { type: 'bearer' });
+      http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', `ea_refresh=${value}`)
+        .set('X-Requested-With', 'XMLHttpRequest');
+    await http
+      .post('/api/v1/auth/signin')
+      .send({ ...credentials, password: 'wrong-password' })
+      .expect(401);
+    expect(events.shift()).toMatchObject({
+      event: 'auth.login.failure',
+      reason: 'wrong_password',
+      user_id: tenantA,
+      email_hash: expect.stringMatching(/^[0-9a-f]{16}$/),
+    });
     const response = await http
       .post('/api/v1/auth/signin')
       .send(credentials)
       .expect(201);
-    const initial = response.body as TokenPair;
+    expect(response.body.refresh_token).toBeUndefined();
+    const initial = withCookie(response);
+    expect(response.headers['set-cookie'][0]).toMatch(
+      /^ea_refresh=[^;]+; Max-Age=604800; Path=\/api\/v1\/auth; Expires=[^;]+; HttpOnly; SameSite=Lax$/,
+    );
+    // A request without the header (for example a cross-site form) is refused.
+    await http
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', `ea_refresh=${initial.refresh_token}`)
+      .expect(403)
+      // ...and does not clear the cookie (no forced logout by another site).
+      .expect(({ headers }) => expect(headers['set-cookie']).toBeUndefined());
+    // The refresh token is not accepted from an Authorization header.
+    await http
+      .post('/api/v1/auth/refresh')
+      .auth(initial.refresh_token, { type: 'bearer' })
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .expect(401);
     const expired = jwt.sign(
       { sub: tenantA, role: 'tenant' },
       { expiresIn: -1 },
@@ -223,8 +279,9 @@ describe('Apartment resource access', () => {
     expect(attempts.map((response) => response.status).sort()).toEqual([
       201, 403,
     ]);
-    const renewed = attempts.find((response) => response.status === 201)
-      ?.body as TokenPair;
+    const renewed = withCookie(
+      attempts.find((response) => response.status === 201)!,
+    );
     expect(renewed.refresh_token).not.toBe(initial.refresh_token);
     await http
       .get(invoicePath)
@@ -235,12 +292,68 @@ describe('Apartment resource access', () => {
     await http
       .post('/api/v1/auth/logout')
       .auth(renewed.access_token, { type: 'bearer' })
-      .expect(201, { success: true });
+      .expect(201, { success: true })
+      .expect(({ headers }) =>
+        expect(headers['set-cookie'][0]).toMatch(
+          /^ea_refresh=;.*Expires=Thu, 01 Jan 1970/,
+        ),
+      );
     await refresh(renewed.refresh_token).expect(403);
     await http
       .get(invoicePath)
       .auth(renewed.access_token, { type: 'bearer' })
       .expect(401);
+
+    // Each step is a security event with its reason and no secrets.
+    const seen = events.map((e) => [e.event, e.reason ?? '']);
+    expect(seen[0]).toEqual(['auth.login.success', '']);
+    expect(seen).toContainEqual([
+      'auth.refresh.failure',
+      'missing_csrf_header',
+    ]);
+    expect(seen).toContainEqual(['auth.refresh.success', '']);
+    expect(seen).toContainEqual(['auth.refresh.failure', 'token_reuse']);
+    expect(seen).toContainEqual(['auth.logout', '']);
+    expect(seen.at(-1)).toEqual(['auth.refresh.failure', 'session_revoked']);
+    // A refused refresh is logged once, not again as a generic 403.
+    expect(seen.filter(([e]) => e === 'access.denied')).toHaveLength(0);
+    for (const event of events) {
+      expect(event).toMatchObject({ log_type: 'security', user_id: tenantA });
+      expect(event.request_id).toMatch(/^[0-9a-f-]{36}$/);
+    }
+    const logged = JSON.stringify(events);
+    for (const secret of [
+      initial.refresh_token,
+      initial.access_token,
+      renewed.refresh_token,
+      renewed.access_token,
+      credentials.password,
+      credentials.email,
+    ])
+      expect(logged).not.toContain(secret);
+  });
+
+  it('records a refused request with the user, route and status', async () => {
+    events.length = 0;
+    await request(app.getHttpServer())
+      .get('/api/v1/rooms')
+      .auth(token(tenantA), { type: 'bearer' })
+      .expect(403)
+      .expect(({ headers }) =>
+        expect(headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/),
+      );
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'access.denied',
+        outcome: 'failure',
+        severity: 'medium',
+        status: 403,
+        method: 'GET',
+        path: '/api/v1/rooms',
+        user_id: tenantA,
+        role: 'tenant',
+      }),
+    ]);
   });
 
   it.each(['invoices', 'contracts'])(

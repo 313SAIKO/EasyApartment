@@ -10,6 +10,7 @@ import { uiError } from "@/lib/ui-error";
 import { invoiceService } from "@/services/invoice.service";
 import Modal from "@/components/Modal";
 import ModalAlert from "@/components/ModalAlert";
+import InvoiceReviewTimeline from "@/components/InvoiceReviewTimeline";
 
 interface Invoice {
   _id: string;
@@ -26,6 +27,7 @@ interface Invoice {
   payment: {
     status: "pending" | "paid_pending_review" | "paid" | "rejected" | "overdue";
     slipUrl?: string;
+    slipId?: string;
   };
   createdAt: string;
 }
@@ -111,14 +113,14 @@ export default function AdminInvoicesPage() {
     });
     setAlertOpen(true);
   };
-  const handleConfirm = async (id: string, nextStatus: "paid" | "rejected") => {
+  const handleConfirm = async (invoice: Invoice, nextStatus: "paid" | "rejected") => {
     if (saving) return false;
     setSaving(true);
     try {
-      await invoiceService.confirmInvoice(id, nextStatus);
+      await invoiceService.confirmInvoice(invoice._id, nextStatus, invoice.payment.slipId);
       setInvoices((prev) =>
         prev.map((inv) =>
-          inv._id === id
+          inv._id === invoice._id
             ? { ...inv, payment: { ...inv.payment, status: nextStatus } }
             : inv,
         ),
@@ -150,7 +152,7 @@ export default function AdminInvoicesPage() {
           <button
             type="button"
             disabled={saving}
-            onClick={() => handleConfirm(inv._id, "paid")}
+            onClick={() => handleConfirm(inv, "paid")}
             className="ea-btn ea-btn-secondary text-emerald-700"
           >
             <Check size={16} aria-hidden="true" />
@@ -159,7 +161,7 @@ export default function AdminInvoicesPage() {
           <button
             type="button"
             disabled={saving}
-            onClick={() => handleConfirm(inv._id, "rejected")}
+            onClick={() => handleConfirm(inv, "rejected")}
             className="ea-btn ea-btn-danger"
           >
             <X size={16} aria-hidden="true" />
@@ -419,6 +421,7 @@ export default function AdminInvoicesPage() {
                 <dd className="break-all text-sm">{selectedInvoice._id}</dd>
               </div>
             </dl>
+            <InvoiceReviewTimeline key={selectedInvoice._id} invoiceId={selectedInvoice._id} />
             {selectedInvoice.payment?.slipUrl && (
               <section className="border-t border-slate-200 pt-5">
                 <h3 className="mb-3 text-sm font-semibold">
@@ -437,7 +440,7 @@ export default function AdminInvoicesPage() {
                   type="button"
                   disabled={saving}
                   onClick={async () => {
-                    if (await handleConfirm(selectedInvoice._id, "paid"))
+                    if (await handleConfirm(selectedInvoice, "paid"))
                       setSelectedInvoice(null);
                   }}
                   className="ea-btn ea-btn-primary flex-1"
@@ -449,7 +452,7 @@ export default function AdminInvoicesPage() {
                   type="button"
                   disabled={saving}
                   onClick={async () => {
-                    if (await handleConfirm(selectedInvoice._id, "rejected"))
+                    if (await handleConfirm(selectedInvoice, "rejected"))
                       setSelectedInvoice(null);
                   }}
                   className="ea-btn ea-btn-danger flex-1"

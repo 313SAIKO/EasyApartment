@@ -45,6 +45,8 @@ export class MaintenanceService {
       where: { tenantId: userId, status: 'active' },
     });
     if (!contract) throw new BadRequestException('No active room for tenant');
+    // Reject the whole request before any upload if one file is not an image.
+    for (const file of files ?? []) this.uploads.assertImage(file);
     const images: { url: string; publicId: string }[] = [];
     try {
       for (const file of files ?? []) {

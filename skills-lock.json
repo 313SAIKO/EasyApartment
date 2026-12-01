@@ -30,7 +30,7 @@
     {
       "name": "easyapartment-prisma-cli",
       "local_path": ".agents/skills/easyapartment-prisma-cli/SKILL.md",
-      "local_sha256": "465cc16fe69db7dca3782978a49e31d0c382773ed26a10dec42bc67b141eab64",
+      "local_sha256": "290a7c968239ec973505e5d7caf35ace8fe57561298fe5699c6621e897b0e7cb",
       "source": {
         "repo": "prisma/skills",
         "commit": "a6f192959cf43b08aa330fe1ffca090267215812",
@@ -66,7 +66,7 @@
     {
       "name": "easyapartment-react-performance",
       "local_path": ".agents/skills/easyapartment-react-performance/SKILL.md",
-      "local_sha256": "577c29269bc3371a57e7b5fa9387ac78d8895e539c30d4f97a9f8898efa45507",
+      "local_sha256": "86f8fb2544f7ddb8c2b028eefde7321c058f9a828b425015fb6e923be7576cf8",
       "source": {
         "repo": "vercel-labs/agent-skills",
         "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",

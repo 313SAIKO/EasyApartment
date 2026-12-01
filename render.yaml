@@ -34,6 +34,14 @@ services:
         value: "900"
       - key: JWT_REFRESH_EXPIRATION
         value: "604800"
+      # The web and API services get different onrender.com sites, so the
+      # refresh cookie must be SameSite=None (sent only over HTTPS).
+      - key: REFRESH_COOKIE_SAME_SITE
+        value: none
+      # Render's load balancer sits in front of the service; read the client
+      # IP from X-Forwarded-For so rate limits are per user, not shared.
+      - key: TRUST_PROXY
+        value: "1"
 
   - type: web
     name: easyapartment-web
