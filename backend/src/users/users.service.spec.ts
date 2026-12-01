@@ -3,6 +3,7 @@ import { UsersService } from './users.service';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { PrismaService } from '../database/prisma.service';
 import { UploadService } from '../upload/upload.service';
+import { SecurityLog } from '../security/security-log.service';
 
 describe('UsersService', () => {
   const userId = '00000000-0000-4000-8000-000000000001';
@@ -29,6 +30,7 @@ describe('UsersService', () => {
           useValue: { user: { findUnique, update, create: insert } },
         },
         { provide: UploadService, useValue: { deleteImage } },
+        SecurityLog,
       ],
     }).compile();
 

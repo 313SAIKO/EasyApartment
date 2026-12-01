@@ -5,9 +5,10 @@ import { DatabaseModule } from '../database/database.module';
 import { UsersService } from './users.service';
 import { UserController } from './user.controller';
 import { UploadModule } from '../upload/upload.module';
+import { SecurityLogModule } from '../security/security-log.module';
 
 @Module({
-  imports: [DatabaseModule, forwardRef(() => UploadModule)],
+  imports: [DatabaseModule, SecurityLogModule, forwardRef(() => UploadModule)],
 
   providers: [UsersService],
   controllers: [UserController],

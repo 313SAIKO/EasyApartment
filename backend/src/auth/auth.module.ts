@@ -14,9 +14,15 @@ import { UsersModule } from '../users/users.module';
 
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RefreshStrategy } from './strategies/refresh.strategy';
+import { SecurityLogModule } from '../security/security-log.module';
 
 @Module({
-  imports: [UsersModule, PassportModule, JwtModule.register({})],
+  imports: [
+    SecurityLogModule,
+    UsersModule,
+    PassportModule,
+    JwtModule.register({}),
+  ],
 
   controllers: [AuthController],
 

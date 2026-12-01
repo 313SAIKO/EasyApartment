@@ -20,6 +20,11 @@ import { AuthController } from '../auth.controller';
 import { AuthService } from '../auth.service';
 import { JwtStrategy } from '../strategies/jwt.strategy';
 import { RefreshStrategy } from '../strategies/refresh.strategy';
+import { SecurityLogModule } from '../../security/security-log.module';
+import {
+  SecurityLog,
+  type SecurityEvent,
+} from '../../security/security-log.service';
 
 type TokenPair = { access_token: string; refresh_token: string };
 
@@ -100,11 +105,13 @@ describe('Apartment resource access', () => {
     refreshTokenHash: null as string | null,
   };
   let app: INestApplication<App>;
+  const events: SecurityEvent[] = [];
 
   beforeAll(async () => {
     user.passwordHash = await hash(credentials.password);
     const moduleRef = await Test.createTestingModule({
       imports: [
+        SecurityLogModule,
         PassportModule,
         ConfigModule.forRoot({
           ignoreEnvFile: true,
@@ -200,6 +207,8 @@ describe('Apartment resource access', () => {
         { provide: UploadService, useValue: { uploadImage, deleteImage } },
       ],
     }).compile();
+    moduleRef.get(SecurityLog).sink = (line) =>
+      events.push(JSON.parse(line) as SecurityEvent);
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
@@ -217,6 +226,7 @@ describe('Apartment resource access', () => {
   });
 
   it('renews access to an invoice and rejects the refresh token after logout', async () => {
+    events.length = 0;
     const http = request(app.getHttpServer());
     const invoicePath = `/api/v1/invoices/${recordA._id}`;
     const refresh = (value: string) =>
@@ -224,6 +234,16 @@ describe('Apartment resource access', () => {
         .post('/api/v1/auth/refresh')
         .set('Cookie', `ea_refresh=${value}`)
         .set('X-Requested-With', 'XMLHttpRequest');
+    await http
+      .post('/api/v1/auth/signin')
+      .send({ ...credentials, password: 'wrong-password' })
+      .expect(401);
+    expect(events.shift()).toMatchObject({
+      event: 'auth.login.failure',
+      reason: 'wrong_password',
+      user_id: tenantA,
+      email_hash: expect.stringMatching(/^[0-9a-f]{16}$/),
+    });
     const response = await http
       .post('/api/v1/auth/signin')
       .send(credentials)
@@ -283,6 +303,57 @@ describe('Apartment resource access', () => {
       .get(invoicePath)
       .auth(renewed.access_token, { type: 'bearer' })
       .expect(401);
+
+    // Each step is a security event with its reason and no secrets.
+    const seen = events.map((e) => [e.event, e.reason ?? '']);
+    expect(seen[0]).toEqual(['auth.login.success', '']);
+    expect(seen).toContainEqual([
+      'auth.refresh.failure',
+      'missing_csrf_header',
+    ]);
+    expect(seen).toContainEqual(['auth.refresh.success', '']);
+    expect(seen).toContainEqual(['auth.refresh.failure', 'token_reuse']);
+    expect(seen).toContainEqual(['auth.logout', '']);
+    expect(seen.at(-1)).toEqual(['auth.refresh.failure', 'session_revoked']);
+    // A refused refresh is logged once, not again as a generic 403.
+    expect(seen.filter(([e]) => e === 'access.denied')).toHaveLength(0);
+    for (const event of events) {
+      expect(event).toMatchObject({ log_type: 'security', user_id: tenantA });
+      expect(event.request_id).toMatch(/^[0-9a-f-]{36}$/);
+    }
+    const logged = JSON.stringify(events);
+    for (const secret of [
+      initial.refresh_token,
+      initial.access_token,
+      renewed.refresh_token,
+      renewed.access_token,
+      credentials.password,
+      credentials.email,
+    ])
+      expect(logged).not.toContain(secret);
+  });
+
+  it('records a refused request with the user, route and status', async () => {
+    events.length = 0;
+    await request(app.getHttpServer())
+      .get('/api/v1/rooms')
+      .auth(token(tenantA), { type: 'bearer' })
+      .expect(403)
+      .expect(({ headers }) =>
+        expect(headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/),
+      );
+    expect(events).toEqual([
+      expect.objectContaining({
+        event: 'access.denied',
+        outcome: 'failure',
+        severity: 'medium',
+        status: 403,
+        method: 'GET',
+        path: '/api/v1/rooms',
+        user_id: tenantA,
+        role: 'tenant',
+      }),
+    ]);
   });
 
   it.each(['invoices', 'contracts'])(

@@ -1,11 +1,13 @@
 import {
   Injectable,
+  Optional,
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import type { UploadApiResponse } from 'cloudinary';
 import { randomUUID } from 'node:crypto';
+import { SecurityLog } from '../security/security-log.service';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** multer limits for routes that accept images. */
@@ -35,16 +37,25 @@ export function detectImageType(buffer: Buffer | undefined) {
 
 @Injectable()
 export class UploadService {
+  constructor(@Optional() private readonly securityLog?: SecurityLog) {}
+
   /** Throws unless the file is a JPEG, PNG or WebP image of at most 5 MB. */
   assertImage(file: Express.Multer.File | undefined) {
     if (!file) {
       throw new BadRequestException('File is required');
     }
     if (file.size > MAX_IMAGE_BYTES || file.buffer?.length > MAX_IMAGE_BYTES) {
+      this.securityLog?.record('upload.rejected', 'failure', {
+        reason: 'too_large',
+      });
       throw new BadRequestException('File size must not exceed 5MB');
     }
     const format = detectImageType(file.buffer);
     if (!format) {
+      // Bytes that are not an image, whatever the file name or Content-Type said.
+      this.securityLog?.record('upload.rejected', 'failure', {
+        reason: 'not_an_image',
+      });
       throw new BadRequestException(
         'Only JPEG, PNG or WebP images are allowed',
       );

@@ -9,6 +9,7 @@ const { AppModule } = require('../dist/app.module');
 const { configureApp } = require('../dist/app.setup');
 const { PrismaService } = require('../dist/database/prisma.service');
 const { UploadService } = require('../dist/upload/upload.service');
+const { SecurityLog } = require('../dist/security/security-log.service');
 const request = require('supertest');
 
 // A one-pixel PNG; uploads are checked by their first bytes.
@@ -18,6 +19,7 @@ const png = Buffer.from(
 );
 
 async function main() {
+  let realUploads;
   if (new URL(process.env.DATABASE_URL).pathname !== '/easyapartment_dev') {
     throw new Error('Integration verification requires easyapartment_dev');
   }
@@ -28,9 +30,9 @@ async function main() {
     .overrideProvider(UploadService)
     .useValue({
       // Real file validation; only the Cloudinary calls are replaced.
-      assertImage: (file) => UploadService.prototype.assertImage(file),
+      assertImage: (file) => realUploads.assertImage(file),
       uploadImage: async (file) => {
-        UploadService.prototype.assertImage(file);
+        realUploads.assertImage(file);
         return {
           secure_url: 'https://example.invalid/test.png',
           public_id: `test-${++uploaded}`,
@@ -42,6 +44,10 @@ async function main() {
   const app = configureApp(moduleRef.createNestApplication());
   await app.init();
   const db = app.get(PrismaService);
+  // The real file checks, with security events, behind the Cloudinary stub.
+  realUploads = new UploadService(app.get(SecurityLog));
+  const events = [];
+  app.get(SecurityLog).sink = (line) => events.push(JSON.parse(line));
   const suffix = randomUUID();
   const emails = ['admin', 'tenant-a', 'tenant-b', 'reviewer', 'staff'].map(
     (role) => `${role}-${suffix}@example.invalid`,
@@ -634,6 +640,43 @@ async function main() {
       (await db.room.findUniqueOrThrow({ where: { id: room._id } })).status,
       'available',
     );
+    // Security events: the expected ones exist, and no secret reached the log.
+    const kinds = new Set(events.map((e) => `${e.event}:${e.reason ?? ''}`));
+    for (const kind of [
+      'auth.login.failure:unknown_email',
+      'auth.login.failure:wrong_password',
+      'auth.login.success:',
+      'auth.password.change_failed:wrong_current_password',
+      'auth.password.changed:',
+      'admin.user.created:role:tenant',
+      'admin.password.reset:',
+      'auth.refresh.failure:session_revoked',
+      'auth.refresh.failure:missing_csrf_header',
+      'auth.refresh.success:',
+      'auth.logout:',
+      'access.denied:',
+      'upload.rejected:not_an_image',
+    ])
+      assert(kinds.has(kind), `missing security event ${kind}`);
+    const resetEvent = events.find((e) => e.event === 'admin.password.reset');
+    assert.equal(resetEvent.user_id, users[0].id);
+    assert.equal(
+      resetEvent.target_user_id,
+      (await db.user.findUniqueOrThrow({ where: { email: managedEmail } })).id,
+    );
+    const logged = JSON.stringify(events);
+    for (const secret of [
+      password,
+      newPassword,
+      managed.body.temporaryPassword,
+      ...logins.flatMap((l) => [l.access_token, l.refresh_token]),
+      ...emails,
+      managedEmail,
+    ])
+      assert(
+        !logged.includes(secret),
+        'a secret or email reached the security log',
+      );
     console.log(
       'PASS PostgreSQL app: auth/session, rooms, contracts, invoices, meter rollback, maintenance, dashboard, ownership and roles. Cloudinary is mocked.',
     );

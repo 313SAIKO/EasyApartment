@@ -16,6 +16,7 @@ import * as argon2 from 'argon2';
 
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { SecurityLog } from '../security/security-log.service';
 
 export const INVALID_CREDENTIALS = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
 
@@ -27,6 +28,7 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     private config: ConfigService,
+    private securityLog: SecurityLog,
   ) {}
 
   private unknownUserHash() {
@@ -107,8 +109,14 @@ export class AuthService {
       user?.passwordHash ?? (await this.unknownUserHash()),
       dto.password,
     );
-    if (!user || !passwordMatches)
+    if (!user || !passwordMatches) {
+      this.securityLog.record('auth.login.failure', 'failure', {
+        reason: user ? 'wrong_password' : 'unknown_email',
+        user_id: user ? String(user._id) : undefined,
+        email_hash: this.securityLog.emailHash(email),
+      });
       throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
 
     const tokens = await this.signTokens({
       id: String(user._id),
@@ -122,6 +130,10 @@ export class AuthService {
       tokens.refresh_token,
       user.sessionVersion,
     );
+    this.securityLog.record('auth.login.success', 'success', {
+      user_id: String(user._id),
+      role: user.role,
+    });
 
     return {
       ...tokens,
@@ -138,12 +150,21 @@ export class AuthService {
   async refreshTokens(userId: string, refreshToken: string, version?: number) {
     const user = await this.usersService.findByIdWithRefresh(userId);
 
+    const refused = (reason: string) => {
+      this.securityLog.record('auth.refresh.failure', 'failure', {
+        reason,
+        user_id: userId,
+      });
+      return new ForbiddenException('Access denied');
+    };
+    // Logged out, password changed or reset since this token was issued.
     if (!user?.refreshTokenHash || user.sessionVersion !== version)
-      throw new ForbiddenException('Access denied');
+      throw refused('session_revoked');
 
     const matches = await argon2.verify(user.refreshTokenHash, refreshToken);
-
-    if (!matches) throw new ForbiddenException('Access denied');
+    // A correctly signed token that was already rotated: replay of an old or
+    // stolen refresh token, or a lost response during a page change.
+    if (!matches) throw refused('token_reuse');
 
     const tokens = await this.signTokens({
       id: userId,
@@ -157,13 +178,18 @@ export class AuthService {
       user.refreshTokenHash,
       hash,
     );
-    if (!rotated) throw new ForbiddenException('Access denied');
+    if (!rotated) throw refused('concurrent_refresh');
+    this.securityLog.record('auth.refresh.success', 'success', {
+      user_id: userId,
+      role: user.role,
+    });
 
     return tokens;
   }
 
   async logout(userId: string) {
     await this.usersService.revokeSessions(userId);
+    this.securityLog.record('auth.logout', 'success', { user_id: userId });
 
     return { success: true };
   }

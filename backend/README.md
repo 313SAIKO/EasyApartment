@@ -28,6 +28,7 @@ npm ci
 | `PORT` | พอร์ต API; ค่าเริ่มต้น 3000 หรือค่าที่โฮสต์กำหนด |
 | `HOST` | ที่อยู่สำหรับรับการเชื่อมต่อ เช่น `127.0.0.1` ในเครื่อง หรือ `0.0.0.0` บนโฮสต์ |
 | `TRUST_PROXY` | จำนวน reverse proxy หน้า API เช่น `1` บน Render เพื่อให้ rate limit แยกตาม IP ผู้ใช้จริง เว้นว่างเมื่อไม่มี proxy |
+| `SECURITY_LOG`, `SECURITY_LOG_KEY` | บันทึกเหตุการณ์ความปลอดภัยเป็น JSON ออก stdout (`off` เพื่อปิด) และคีย์สำหรับแฮชอีเมล ดู [security-events.md](../docs/security/security-events.md) |
 | `REFRESH_COOKIE_SAME_SITE` | `lax` (ค่าเริ่มต้น) เมื่อหน้าเว็บกับ API อยู่ site เดียวกัน เช่น localhost หรือ `app.` กับ `api.` ของโดเมนเดียวกัน ใช้ `none` เฉพาะเมื่ออยู่ต่าง site ซึ่งบังคับ HTTPS |
 
 สร้าง secret ด้วยคำสั่งนี้ รันสองครั้งเพื่อให้ได้คนละค่า แล้วใส่ใน `.env` ของเครื่อง:

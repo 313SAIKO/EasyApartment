@@ -21,12 +21,16 @@ import {
   clearRefreshCookie,
   setRefreshCookie,
 } from './refresh-cookie';
+import { SecurityLog } from '../security/security-log.service';
 
 // Accounts are created by an administrator (POST /users/admin/create-user);
 // there is no public self-registration endpoint.
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private securityLog: SecurityLog,
+  ) {}
 
   // จำกัดการยิง signin เพื่อลด brute force
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -55,7 +59,16 @@ export class AuthController {
   ) {
     // Checked before the try block: a request another site forged without
     // the header must not clear the user's cookie either.
-    assertRefreshHeader(req);
+    try {
+      assertRefreshHeader(req);
+    } catch (error) {
+      this.securityLog.record('auth.refresh.failure', 'failure', {
+        reason: 'missing_csrf_header',
+        user_id: req.user.sub,
+      });
+      res.locals.securityEventRecorded = true;
+      throw error;
+    }
     try {
       const { refresh_token, access_token } =
         await this.authService.refreshTokens(
@@ -66,6 +79,8 @@ export class AuthController {
       setRefreshCookie(res, refresh_token);
       return { access_token };
     } catch (error) {
+      // AuthService records the reason for a refused refresh.
+      res.locals.securityEventRecorded = true;
       clearRefreshCookie(res);
       throw error;
     }

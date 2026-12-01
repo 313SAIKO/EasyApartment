@@ -22,7 +22,7 @@ The case study follows one disputed payment from the original risk through acces
 
 ## Security assessment
 
-A self-assessment against OWASP Top 10 found 14 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, and vulnerable production dependencies. Thirteen are fixed and one is partly fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Five low-severity or informational items remain open. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
+A self-assessment against OWASP Top 10 found 15 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, vulnerable production dependencies, and missing security event logging. Fourteen are fixed and one is partly fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Security events are written as JSON lines for a SIEM ([event reference](docs/security/security-events.md)). Four low-severity or informational items remain open. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
 
 ## Features
 

@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import { UsersService } from '../../users/users.service';
 import type { JwtPayload } from '../types/jwt-payload.type';
+import { setRequestUser } from '../../security/request-context';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -40,6 +41,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     ) {
       throw new UnauthorizedException('Session expired; sign in again');
     }
+    setRequestUser(payload.sub, user.role);
     return { ...payload, role: user.role, email: user.email };
   }
 }

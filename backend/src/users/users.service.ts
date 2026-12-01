@@ -9,6 +9,7 @@ import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateUserByAdminDto } from './dto/user.dto';
+import { SecurityLog } from '../security/security-log.service';
 
 // Cloudinary public IDs created by UploadService.uploadImage(file, 'avatars').
 const AVATAR_FOLDER = 'EasyApartment/avatars/';
@@ -34,6 +35,7 @@ export class UsersService {
   constructor(
     private readonly db: PrismaService,
     private readonly uploadService: UploadService,
+    private readonly securityLog: SecurityLog,
   ) {}
 
   async findByEmail(email: string) {
@@ -116,6 +118,10 @@ export class UsersService {
       avatarUrl: null,
       avatarPublicId: null,
     });
+    this.securityLog.record('admin.user.created', 'success', {
+      target_user_id: String(user._id),
+      reason: `role:${dto.role}`,
+    });
     return { message: 'User created successfully', temporaryPassword, user };
   }
 
@@ -129,13 +135,21 @@ export class UsersService {
     if (!user) throw new NotFoundException();
     // 400, not 401: a 401 means "session expired" to the web app, which would
     // refresh and resend the request, doubling the password guesses.
-    if (!(await argon2.verify(user.passwordHash, oldPassword)))
+    const failed = (reason: string) =>
+      this.securityLog.record('auth.password.change_failed', 'failure', {
+        reason,
+        user_id: id,
+      });
+    if (!(await argon2.verify(user.passwordHash, oldPassword))) {
+      failed('wrong_current_password');
       throw new BadRequestException('Incorrect password');
+    }
     if (
       typeof newPassword !== 'string' ||
       newPassword.length < 8 ||
       newPassword !== confirmation
     ) {
+      failed('invalid_new_password');
       throw new BadRequestException(
         'Password must have at least 8 characters and match confirmation',
       );
@@ -147,6 +161,9 @@ export class UsersService {
         refreshTokenHash: null,
         sessionVersion: { increment: 1 },
       },
+    });
+    this.securityLog.record('auth.password.changed', 'success', {
+      user_id: id,
     });
     return { message: 'Password changed successfully' };
   }
@@ -183,11 +200,16 @@ export class UsersService {
 
   async resetTenantPassword(email: string) {
     const temporaryPassword = randomBytes(18).toString('base64url');
+    const where = {
+      email: email.trim().toLowerCase(),
+      role: 'tenant' as const,
+    };
+    const target = await this.db.user.findFirst({
+      where,
+      select: { id: true },
+    });
     const result = await this.db.user.updateMany({
-      where: {
-        email: email.trim().toLowerCase(),
-        role: 'tenant',
-      },
+      where,
       data: {
         passwordHash: await argon2.hash(temporaryPassword),
         refreshTokenHash: null,
@@ -195,6 +217,10 @@ export class UsersService {
       },
     });
     if (!result.count) throw new NotFoundException('Tenant account not found');
+    // Resets bypass the old password, so each one is worth reviewing.
+    this.securityLog.record('admin.password.reset', 'success', {
+      target_user_id: target?.id,
+    });
     return { temporaryPassword };
   }
 
