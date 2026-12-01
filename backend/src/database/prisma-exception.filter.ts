@@ -7,6 +7,8 @@ export class PrismaExceptionFilter implements ExceptionFilter {
   catch(error: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
     const errors: Record<string, [number, string]> = {
+      P2000: [400, 'A value is too long for its field'],
+      P2020: [400, 'A value is out of range for its field'],
       P2002: [409, 'A record with these values already exists'],
       P2003: [409, 'Referenced data is missing or still in use'],
       P2004: [400, 'Data violates a database constraint'],

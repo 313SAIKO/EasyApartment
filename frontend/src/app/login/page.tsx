@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, ChangeEvent, FormEvent } from "react";
-import { signIn } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +18,8 @@ import {
 } from "lucide-react";
 
 export default function Home() {
+  const router = useRouter();
+  const { login } = useAuth();
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"login" | "forgot">("login");
   const [email, setEmail] = useState("");
@@ -29,20 +32,14 @@ export default function Home() {
     setBusy(true);
     setError(null);
     try {
-      const data = await signIn(email, password);
-      if (data?.error) {
-        setError(Array.isArray(data.error) ? data.error[0] : data.error);
+      const result = await login(email, password);
+      if (!result.ok) {
+        setError(result.message ?? "เข้าสู่ระบบไม่สำเร็จ");
         return;
       }
-      if (!data.user) {
-        setError("Login response ไม่ถูกต้อง");
-        return;
-      }
-      if (data.user.role === "admin") {
-        window.location.href = "/admin";
-      } else {
-        window.location.href = "/tenant/dashboard";
-      }
+      // Client-side navigation keeps the in-memory session; a full page load
+      // here would immediately rotate the refresh cookie again.
+      router.replace(result.role === "admin" ? "/admin" : "/tenant/dashboard");
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "เข้าสู่ระบบไม่สำเร็จ");
     } finally {

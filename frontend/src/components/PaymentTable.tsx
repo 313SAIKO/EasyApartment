@@ -13,7 +13,7 @@ type Invoice = {
   tenantId?: { email: string; profile?: { fullName?: string } };
   roomId?: { roomNumber: string };
   amounts?: { grandTotal: number };
-  payment?: { status: string; slipUrl?: string };
+  payment?: { status: string; slipUrl?: string; slipId?: string };
 };
 
 export default function PaymentTable({
@@ -52,13 +52,13 @@ export default function PaymentTable({
   useEffect(() => {
     onCountChange?.(loading || error ? null : invoices.length);
   }, [loading, error, invoices.length, onCountChange]);
-  const handleConfirm = async (id: string, status: "paid" | "rejected") => {
+  const handleConfirm = async (invoice: Invoice, status: "paid" | "rejected") => {
     if (saving) return;
     setSaving(true);
     try {
-      await invoiceService.confirmInvoice(id, status);
+      await invoiceService.confirmInvoice(invoice._id, status, invoice.payment?.slipId);
       setInvoices((previous) =>
-        previous.filter((invoice) => invoice._id !== id),
+        previous.filter((item) => item._id !== invoice._id),
       );
     } catch (error) {
       setError(uiError(error));
@@ -70,7 +70,7 @@ export default function PaymentTable({
     <div className="flex flex-wrap gap-2">
       <button
         disabled={saving}
-        onClick={() => handleConfirm(invoice._id, "paid")}
+        onClick={() => handleConfirm(invoice, "paid")}
         className="ea-btn ea-btn-primary"
       >
         <Check aria-hidden="true" size={16} />
@@ -78,7 +78,7 @@ export default function PaymentTable({
       </button>
       <button
         disabled={saving}
-        onClick={() => handleConfirm(invoice._id, "rejected")}
+        onClick={() => handleConfirm(invoice, "rejected")}
         className="ea-btn ea-btn-danger"
       >
         <X aria-hidden="true" size={16} />

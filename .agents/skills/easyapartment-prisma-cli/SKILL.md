@@ -7,7 +7,7 @@ description: Maintain EasyApartment Prisma generation, SQL migration history and
 
 Adapted from Prisma prisma-cli; [source pin and routing](../../../docs/agent-skills.md).
 
-- Work in `backend`; inspect package/lockfile, `prisma.config.ts`, schema and migrations. Baseline is Prisma/client/adapter 7.4.1. Check current versions before using newer CLI options.
+- Work in `backend`; inspect package/lockfile, `prisma.config.ts`, schema and migrations. Baseline is Prisma/client/adapter 7.10.1 (upgraded from 7.4.1 for security advisories). Check current versions before using newer CLI options.
 - Use the local CLI and npm scripts; do not fetch Prisma latest, initialize again or provision hosted services for maintenance.
 - `npm run db:generate` generates the client. `npx --no-install prisma validate` validates schema. `npx --no-install prisma migrate status` inspects migration history when the intended database is available.
 - `npm run db:migrate` runs migrate deploy. Confirm the authorized development/test target without printing its connection URL before applying changes. Production changes require separate authorization.

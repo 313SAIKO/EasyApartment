@@ -7,6 +7,13 @@ const { ConfigModule } = require('@nestjs/config');
 const { AuthModule } = require('../dist/auth/auth.module');
 const { PrismaService } = require('../dist/database/prisma.service');
 const request = require('supertest');
+const argon2 = require('argon2');
+
+const cookieOf = (response) =>
+  []
+    .concat(response.headers['set-cookie'] ?? [])
+    .find((value) => value.startsWith('ea_refresh='))
+    .split(';')[0];
 
 async function main() {
   const moduleRef = await Test.createTestingModule({
@@ -19,18 +26,44 @@ async function main() {
   const password = randomUUID();
   try {
     const http = request(app.getHttpServer());
-    await http.post('/auth/createAccount').send({ email, password }).expect(201);
-    const login = await http.post('/auth/signin').send({ email, password }).expect(201);
+    await http
+      .post('/auth/createAccount')
+      .send({ email, password })
+      .expect(404);
+    await db.user.create({
+      data: { email, passwordHash: await argon2.hash(password) },
+    });
+    const login = await http
+      .post('/auth/signin')
+      .send({ email, password })
+      .expect(201);
     assert(login.body.user.id);
-    await http.get('/auth/profile').auth(login.body.access_token, { type: 'bearer' }).expect(200);
-    const refreshed = await http.post('/auth/refresh').auth(login.body.refresh_token, { type: 'bearer' }).expect(201);
-    await http.post('/auth/refresh').auth(login.body.refresh_token, { type: 'bearer' }).expect(403);
-    await http.post('/auth/logout').auth(refreshed.body.access_token, { type: 'bearer' }).expect(201);
-    await http.post('/auth/refresh').auth(refreshed.body.refresh_token, { type: 'bearer' }).expect(403);
-    console.log('PostgreSQL auth verified: registration, login, profile, rotation, replay rejection, logout revocation');
+    assert.equal(login.body.refresh_token, undefined);
+    await http
+      .get('/auth/profile')
+      .auth(login.body.access_token, { type: 'bearer' })
+      .expect(200);
+    const refresh = (cookie) =>
+      http
+        .post('/auth/refresh')
+        .set('Cookie', cookie)
+        .set('X-Requested-With', 'XMLHttpRequest');
+    const refreshed = await refresh(cookieOf(login)).expect(201);
+    await refresh(cookieOf(login)).expect(403);
+    await http
+      .post('/auth/logout')
+      .auth(refreshed.body.access_token, { type: 'bearer' })
+      .expect(201);
+    await refresh(cookieOf(refreshed)).expect(403);
+    console.log(
+      'PostgreSQL auth verified: admin-only registration, login, profile, cookie rotation, replay rejection, logout revocation',
+    );
   } finally {
     await db.user.deleteMany({ where: { email } });
     await app.close();
   }
 }
-main().catch(() => { console.error('Auth verification failed'); process.exitCode = 1; });
+main().catch(() => {
+  console.error('Auth verification failed');
+  process.exitCode = 1;
+});

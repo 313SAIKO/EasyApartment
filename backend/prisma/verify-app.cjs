@@ -3,12 +3,19 @@ require('reflect-metadata');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { Test } = require('@nestjs/testing');
-const { ValidationPipe } = require('@nestjs/common');
+const argon2 = require('argon2');
 const { ThrottlerGuard } = require('@nestjs/throttler');
 const { AppModule } = require('../dist/app.module');
+const { configureApp } = require('../dist/app.setup');
 const { PrismaService } = require('../dist/database/prisma.service');
 const { UploadService } = require('../dist/upload/upload.service');
 const request = require('supertest');
+
+// A one-pixel PNG; uploads are checked by their first bytes.
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC',
+  'base64',
+);
 
 async function main() {
   if (new URL(process.env.DATABASE_URL).pathname !== '/easyapartment_dev') {
@@ -20,27 +27,23 @@ async function main() {
     .useValue({ canActivate: () => true })
     .overrideProvider(UploadService)
     .useValue({
-      uploadImage: async () => ({
-        secure_url: 'https://example.invalid/test.png',
-        public_id: `test-${++uploaded}`,
-      }),
+      // Real file validation; only the Cloudinary calls are replaced.
+      assertImage: (file) => UploadService.prototype.assertImage(file),
+      uploadImage: async (file) => {
+        UploadService.prototype.assertImage(file);
+        return {
+          secure_url: 'https://example.invalid/test.png',
+          public_id: `test-${++uploaded}`,
+        };
+      },
       deleteImage: async () => undefined,
     })
     .compile();
-  const app = moduleRef.createNestApplication();
-  app.setGlobalPrefix('api/v1');
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
+  const app = configureApp(moduleRef.createNestApplication());
   await app.init();
   const db = app.get(PrismaService);
   const suffix = randomUUID();
-  const emails = ['admin', 'tenant-a', 'tenant-b'].map(
+  const emails = ['admin', 'tenant-a', 'tenant-b', 'reviewer', 'staff'].map(
     (role) => `${role}-${suffix}@example.invalid`,
   );
   const password = randomUUID();
@@ -48,50 +51,109 @@ async function main() {
   const http = request(app.getHttpServer());
   const api = '/api/v1';
   const auth = (call, token) => call.auth(token, { type: 'bearer' });
+  // Sign in and return the body plus the refresh token from its httpOnly cookie.
+  const signIn = async (email, secret) => {
+    const response = await http
+      .post(`${api}/auth/signin`)
+      .send({ email, password: secret })
+      .expect(201);
+    return { ...response.body, refresh_token: refreshCookie(response) };
+  };
+  const refreshCookie = (response) => {
+    assert.equal(response.body.refresh_token, undefined);
+    const cookie = []
+      .concat(response.headers['set-cookie'] ?? [])
+      .find((value) => value.startsWith('ea_refresh='));
+    assert.match(cookie, /; HttpOnly; SameSite=Lax$/);
+    return cookie.split(';')[0].slice('ea_refresh='.length);
+  };
+  const refresh = (value) =>
+    http
+      .post(`${api}/auth/refresh`)
+      .set('Cookie', `ea_refresh=${value}`)
+      .set('X-Requested-With', 'XMLHttpRequest');
   try {
     const readiness = await http.get(`${api}/health`).expect(200);
     assert.deepEqual(readiness.body, { status: 'ok' });
     assert.equal(readiness.headers['cache-control'], 'no-store');
-    for (const email of emails)
-      await http
-        .post(`${api}/auth/createAccount`)
-        .send({ email, password })
-        .expect(201);
-    await db.user.update({
-      where: { email: emails[0] },
+    // helmet response headers
+    assert.equal(readiness.headers['x-content-type-options'], 'nosniff');
+    assert.equal(readiness.headers['x-frame-options'], 'SAMEORIGIN');
+    assert.match(
+      readiness.headers['content-security-policy'],
+      /default-src 'self'/,
+    );
+    // There is no public self-registration; accounts come from an admin.
+    await http
+      .post(`${api}/auth/createAccount`)
+      .send({ email: `self-${suffix}@example.invalid`, password })
+      .expect(404);
+    const passwordHash = await argon2.hash(password);
+    await db.user.createMany({
+      data: emails.map((email) => ({ email, passwordHash, role: 'tenant' })),
+    });
+    // Unknown email and wrong password give the same answer.
+    const failures = await Promise.all([
+      http
+        .post(`${api}/auth/signin`)
+        .send({ email: `missing-${suffix}@example.invalid`, password }),
+      http
+        .post(`${api}/auth/signin`)
+        .send({ email: emails[1], password: `${password}-wrong` }),
+    ]);
+    assert.deepEqual(
+      failures.map((r) => [r.status, r.body.message]),
+      [
+        [401, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'],
+        [401, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'],
+      ],
+    );
+    await db.user.updateMany({
+      where: { email: { in: [emails[0], emails[3]] } },
       data: { role: 'admin' },
+    });
+    await db.user.update({
+      where: { email: emails[4] },
+      data: { role: 'staff' },
     });
     const users = await Promise.all(
       emails.map((email) => db.user.findUniqueOrThrow({ where: { email } })),
     );
     const logins = [];
-    for (const email of emails)
-      logins.push(
-        (
-          await http
-            .post(`${api}/auth/signin`)
-            .send({ email, password })
-            .expect(201)
-        ).body,
-      );
+    for (const email of emails) logins.push(await signIn(email, password));
     let [admin, tenantA, tenantB] = logins.map((login) => login.access_token);
-    const profilePatch = { fullName: '  UI Test Tenant  ', phone: '0800000001' };
+    const profilePatch = {
+      fullName: '  UI Test Tenant  ',
+      phone: '0800000001',
+    };
     await http.patch(`${api}/users/me/profile`).send(profilePatch).expect(401);
     await auth(http.patch(`${api}/users/me/profile`), tenantA)
-      .send({ ...profilePatch, role: 'admin', id: users[2].id }).expect(400);
+      .send({ ...profilePatch, role: 'admin', id: users[2].id })
+      .expect(400);
     await auth(http.patch(`${api}/users/me/profile`), tenantA)
-      .send({ fullName: ' ', phone: 'invalid' }).expect(400);
-    const updatedProfile = await auth(http.patch(`${api}/users/me/profile`), tenantA)
-      .send(profilePatch).expect(200);
+      .send({ fullName: ' ', phone: 'invalid' })
+      .expect(400);
+    const updatedProfile = await auth(
+      http.patch(`${api}/users/me/profile`),
+      tenantA,
+    )
+      .send(profilePatch)
+      .expect(200);
     assert.equal(updatedProfile.body.profile.fullName, 'UI Test Tenant');
     assert.equal(updatedProfile.body.passwordHash, undefined);
-    const persistedProfile = await db.user.findUniqueOrThrow({ where: { id: users[1].id } });
+    const persistedProfile = await db.user.findUniqueOrThrow({
+      where: { id: users[1].id },
+    });
     assert.equal(persistedProfile.fullName, 'UI Test Tenant');
     assert.equal(persistedProfile.phone, profilePatch.phone);
     assert.equal(persistedProfile.role, 'tenant');
-    assert.equal((await db.user.findUniqueOrThrow({ where: { id: users[2].id } })).phone, users[2].phone);
+    assert.equal(
+      (await db.user.findUniqueOrThrow({ where: { id: users[2].id } })).phone,
+      users[2].phone,
+    );
     await auth(http.patch(`${api}/users/me/profile`), admin)
-      .send({ fullName: 'UI Test Admin', phone: '0800000002' }).expect(200);
+      .send({ fullName: 'UI Test Admin', phone: '0800000002' })
+      .expect(200);
     const managedEmail = `managed-${suffix}@example.invalid`;
     emails.push(managedEmail);
     const managedDto = {
@@ -106,6 +168,16 @@ async function main() {
     await auth(http.post(`${api}/users/admin/create-user`), tenantA)
       .send(managedDto)
       .expect(403);
+    // An admin cannot link an existing Cloudinary file as a new account's avatar.
+    await auth(http.post(`${api}/users/admin/create-user`), admin)
+      .send({
+        ...managedDto,
+        profile: {
+          ...managedDto.profile,
+          avatarPublicId: 'EasyApartment/invoice-slips/test-only',
+        },
+      })
+      .expect(400);
     const managed = await auth(
       http.post(`${api}/users/admin/create-user`),
       admin,
@@ -118,6 +190,17 @@ async function main() {
       .post(`${api}/auth/signin`)
       .send({ email: managedEmail, password: managed.body.temporaryPassword })
       .expect(201);
+    // Malformed or wrong password changes are 400s, never 500 or 401.
+    await auth(http.patch(`${api}/users/me/password`), tenantB)
+      .send({})
+      .expect(400);
+    await auth(http.patch(`${api}/users/me/password`), tenantB)
+      .send({
+        oldPassword: `${password}-wrong`,
+        newPassword: 'long-enough-1',
+        confirmNewpassword: 'long-enough-1',
+      })
+      .expect(400);
     const newPassword = randomUUID();
     await auth(http.patch(`${api}/users/me/password`), tenantB)
       .send({
@@ -130,10 +213,7 @@ async function main() {
       .post(`${api}/auth/signin`)
       .send({ email: emails[2], password })
       .expect(401);
-    await auth(
-      http.post(`${api}/auth/refresh`),
-      logins[2].refresh_token,
-    ).expect(403);
+    await refresh(logins[2].refresh_token).expect(403);
     await auth(http.get(`${api}/auth/profile`), tenantB).expect(401);
     tenantB = (
       await http
@@ -141,12 +221,10 @@ async function main() {
         .send({ email: emails[2], password: newPassword })
         .expect(201)
     ).body.access_token;
-    const managedLogin = (
-      await http
-        .post(`${api}/auth/signin`)
-        .send({ email: managedEmail, password: managed.body.temporaryPassword })
-        .expect(201)
-    ).body;
+    const managedLogin = await signIn(
+      managedEmail,
+      managed.body.temporaryPassword,
+    );
     await http
       .post(`${api}/users/admin/reset-tenant-password`)
       .send({ email: managedEmail })
@@ -167,10 +245,7 @@ async function main() {
       http.get(`${api}/auth/profile`),
       managedLogin.access_token,
     ).expect(401);
-    await auth(
-      http.post(`${api}/auth/refresh`),
-      managedLogin.refresh_token,
-    ).expect(403);
+    await refresh(managedLogin.refresh_token).expect(403);
     await http
       .post(`${api}/auth/signin`)
       .send({ email: managedEmail, password: managed.body.temporaryPassword })
@@ -285,6 +360,14 @@ async function main() {
         .expect(201)
     ).body;
     assert.equal(invoice.amounts.grandTotal, 4000);
+    // Amounts beyond Decimal(12,2) are rejected by validation, not the database.
+    await auth(http.post(`${api}/invoices`), admin)
+      .send({
+        ...invoiceDto,
+        billingPeriod: '2026-10',
+        amounts: { rent: 1e15, serviceFee: 0 },
+      })
+      .expect(400);
     assert.equal(invoice.roomId.lastMeterReading.water, 10);
     await auth(http.patch(`${api}/contracts/${contract._id}`), admin)
       .send({ tenantId: users[2].id })
@@ -306,20 +389,77 @@ async function main() {
     await auth(http.get(`${api}/invoices`), tenantA).expect(403);
     const own = await auth(http.get(`${api}/invoices/my`), tenantA).expect(200);
     assert(own.body.some((item) => item._id === invoice._id));
+    const historyPath = `${api}/invoices/${invoice._id}/review-history`;
+    const history = () => auth(http.get(historyPath), admin).expect(200);
+    const initialHistory = (await history()).body;
+    assert(Number.isFinite(Date.parse(initialHistory.historyStartedAt)));
+    assert.deepEqual(initialHistory.reviewEvents, []);
+    await http.get(historyPath).expect(401);
+    for (const denied of [tenantA, tenantB, logins[4].access_token]) {
+      await auth(http.get(historyPath), denied).expect(403);
+    }
     const pay = (token) =>
       auth(http.patch(`${api}/invoices/${invoice._id}/pay`), token)
         .field('paidAt', '2026-11-15')
-        .attach('file', Buffer.from('test-only'), 'slip.png');
+        .attach('file', png, 'slip.png');
     await pay(tenantB).expect(404);
     assert.equal(uploaded, 0);
-    await pay(tenantA).expect(200);
+    const firstSlip = (await pay(tenantA).expect(200)).body.payment.slipId;
     await pay(tenantA).expect(409);
     await auth(http.patch(`${api}/invoices/${invoice._id}/confirm`), tenantA)
       .send({ status: 'paid' })
       .expect(403);
-    await auth(http.patch(`${api}/invoices/${invoice._id}/confirm`), admin)
-      .send({ status: 'paid' })
-      .expect(200);
+    const review = (token, status, expectedSlipId) =>
+      auth(http.patch(`${api}/invoices/${invoice._id}/confirm`), token).send({
+        status,
+        expectedSlipId,
+      });
+    await review(admin, 'rejected').expect(200);
+    const newSlip = (await pay(tenantA).expect(200)).body.payment.slipId;
+    await review(admin, 'paid', firstSlip).expect(409);
+    const finals = await Promise.all([
+      review(logins[3].access_token, 'paid', newSlip),
+      review(logins[3].access_token, 'paid', newSlip),
+    ]);
+    assert.deepEqual(finals.map((result) => result.status).sort(), [200, 409]);
+    const recorded = (await history()).body;
+    assert.equal(recorded.historyStartedAt, initialHistory.historyStartedAt);
+    assert.deepEqual(
+      recorded.reviewEvents.map((e) => [e.actorId, e.fromStatus, e.toStatus]),
+      [
+        [users[1].id, 'pending', 'paid_pending_review'],
+        [users[0].id, 'paid_pending_review', 'rejected'],
+        [users[1].id, 'rejected', 'paid_pending_review'],
+        [users[3].id, 'paid_pending_review', 'paid'],
+      ],
+    );
+    const stored = await db.invoiceReviewEvent.findMany({
+      where: { invoiceId: invoice._id },
+      orderBy: { id: 'asc' },
+    });
+    assert.equal(stored.length, 4);
+    for (const [i, event] of recorded.reviewEvents.entries()) {
+      assert.deepEqual(Object.keys(event).sort(), [
+        'actorId',
+        'fromStatus',
+        'id',
+        'recordedAt',
+        'toStatus',
+      ]);
+      const { invoiceId, recordedAt, ...fields } = stored[i];
+      assert.equal(invoiceId, invoice._id);
+      assert.deepEqual(event, {
+        ...fields,
+        recordedAt: recordedAt.toISOString(),
+      });
+    }
+    const tenantDetail = (
+      await auth(http.get(`${api}/invoices/${invoice._id}`), tenantA).expect(
+        200,
+      )
+    ).body;
+    assert.equal(tenantDetail.payment.status, 'paid');
+    assert.equal(tenantDetail.reviewEvents, undefined);
     await auth(
       http.patch(`${api}/invoices/${invoice._id}/delete`),
       admin,
@@ -346,6 +486,15 @@ async function main() {
     await auth(http.post(`${api}/maintenance`), tenantB)
       .send({ title: 'Test', description: 'No contract' })
       .expect(400);
+    // A file named .png whose bytes are not an image is refused before upload.
+    const uploadsBefore = uploaded;
+    await auth(http.post(`${api}/maintenance`), tenantA)
+      .field('title', 'Disguised file')
+      .field('description', 'Integration fixture')
+      .attach('images', png, 'real.png')
+      .attach('images', Buffer.from('<script>alert(1)</script>'), 'fake.png')
+      .expect(400);
+    assert.equal(uploaded, uploadsBefore);
     const job = (
       await auth(http.post(`${api}/maintenance`), tenantA)
         .send({
@@ -412,10 +561,20 @@ async function main() {
       http.post(`${api}/upload/avatars`),
       resetLogin.access_token,
     )
-      .attach('file', Buffer.from('avatar-fixture'), 'avatar.png')
+      .attach('file', png, 'avatar.png')
       .expect(201);
     assert(avatar.body.avatar.url);
     await http.delete(`${api}/upload/avatars`).expect(401);
+    // Profiles cannot point at another stored file, such as another tenant's slip.
+    await auth(http.patch(`${api}/users/me/avatar`), resetLogin.access_token)
+      .send({
+        avatarUrl: 'https://example.invalid/slip.png',
+        avatarPublicId: 'EasyApartment/invoice-slips/test-only',
+      })
+      .expect(404);
+    await auth(http.post(`${api}/upload/slips`), resetLogin.access_token)
+      .attach('file', png, 'slip.png')
+      .expect(404);
     const removed = await auth(
       http.delete(`${api}/upload/avatars`),
       resetLogin.access_token,
@@ -441,7 +600,10 @@ async function main() {
       data: { role: 'admin' },
     });
     await auth(http.delete(`${api}/maintenance/${job._id}`), admin).expect(200);
-    const refresh = (value) => auth(http.post(`${api}/auth/refresh`), value);
+    await http
+      .post(`${api}/auth/refresh`)
+      .set('Cookie', `ea_refresh=${logins[1].refresh_token}`)
+      .expect(403);
     const attempts = await Promise.all([
       refresh(logins[1].refresh_token),
       refresh(logins[1].refresh_token),
@@ -450,7 +612,11 @@ async function main() {
       attempts.map((result) => result.status).sort(),
       [201, 403],
     );
-    const renewed = attempts.find((result) => result.status === 201).body;
+    const renewedResponse = attempts.find((result) => result.status === 201);
+    const renewed = {
+      ...renewedResponse.body,
+      refresh_token: refreshCookie(renewedResponse),
+    };
     await auth(http.get(`${api}/auth/profile`), renewed.access_token).expect(
       200,
     );

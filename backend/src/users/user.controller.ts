@@ -14,9 +14,9 @@ import { CreateUserByAdminDto } from './dto/user.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard';
-import { UpdateAvatarDto } from './dto/avatar.url.dto';
 import { ResetTenantPasswordDto } from './dto/reset-tenant-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 interface JwtRequest extends Request {
   user: JwtPayload;
 }
@@ -51,29 +51,12 @@ export class UserController {
   @Patch('me/password')
   @Roles('tenant', 'admin')
   @UseGuards(AccessTokenGuard, RolesGuard)
-  async changePassword(
-    @Req() req: JwtRequest,
-    @Body('oldPassword') oldPassword: string,
-    @Body('newPassword') newPassword: string,
-    @Body('confirmNewpassword') confirmNewpassword: string,
-  ) {
+  async changePassword(@Req() req: JwtRequest, @Body() dto: ChangePasswordDto) {
     return this.usersService.changePassword(
       req.user.sub,
-      oldPassword,
-      newPassword,
-      confirmNewpassword,
-    );
-  }
-
-  // ====================> แก้ไขรูป avatar
-  @UseGuards(AccessTokenGuard, RolesGuard)
-  @Roles('tenant', 'admin')
-  @Patch('me/avatar')
-  updateMyAvatar(@Req() req: JwtRequest, @Body() dto: UpdateAvatarDto) {
-    return this.usersService.updateAvatar(
-      req.user.sub,
-      dto.avatarUrl,
-      dto.avatarPublicId,
+      dto.oldPassword,
+      dto.newPassword,
+      dto.confirmNewpassword,
     );
   }
 

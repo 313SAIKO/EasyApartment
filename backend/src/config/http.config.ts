@@ -67,7 +67,7 @@ export function readHttpConfig(
       origin: [...new Set(origins)],
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
       credentials: true,
-      allowedHeaders: 'Content-Type, Accept, Authorization',
+      allowedHeaders: 'Content-Type, Accept, Authorization, X-Requested-With',
     },
   };
 }

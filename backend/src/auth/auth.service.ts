@@ -1,7 +1,6 @@
 // src/auth/auth.service.ts
 
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -18,13 +17,22 @@ import * as argon2 from 'argon2';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 
+export const INVALID_CREDENTIALS = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+
 @Injectable()
 export class AuthService {
+  private dummyHash?: Promise<string>;
+
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
     private config: ConfigService,
   ) {}
+
+  private unknownUserHash() {
+    this.dummyHash ??= argon2.hash(randomUUID());
+    return this.dummyHash;
+  }
 
   private normalizeEmail(email: string) {
     return email.trim().toLowerCase(); //ทำให้อีเมลเป็นมาตรฐานเดียวกัน ลบช่องว่างข้างหน้า-ข้างหลัง + แปลงเป็นตัวพิมพ์เล็กทั้งหมด
@@ -88,49 +96,19 @@ export class AuthService {
       throw new UnauthorizedException('Session changed; sign in again');
   }
 
-  //รับข้อมูลจาก dto ที่ส่งมาเพื่อลงทะเบียนผู้ใช้ใหม่ เป็น async เพราะมี DB + hash + jwt (ทั้งหมดเป็น async)
-  async createAccount(dto: AuthDto) {
-    const email = this.normalizeEmail(dto.email);
-
-    const userExists = await this.usersService.findByEmail(email);
-
-    if (userExists) throw new BadRequestException('Email นี้ถูกใช้งานแล้ว');
-
-    const passwordHash = await argon2.hash(dto.password); //hash รหัสผ่านด้วย argon2
-    //สร้างผู้ใช้ใหม่ใน DB
-    const newUser = await this.usersService.create({
-      email,
-      passwordHash,
-      role: 'tenant',
-    });
-    const tokens = await this.signTokens({
-      id: String(newUser._id),
-      email: newUser.email,
-      role: newUser.role,
-      sessionVersion: newUser.sessionVersion,
-    });
-    await this.storeRefreshHash(
-      String(newUser._id),
-      tokens.refresh_token,
-      newUser.sessionVersion,
-    );
-
-    //สร้าง JWT แล้วส่งกลับ
-    return tokens;
-  }
-
   async signIn(dto: AuthDto) {
     const email = this.normalizeEmail(dto.email);
 
     const user = await this.usersService.findByEmailWithSecrets(email);
 
-    if (!user) throw new UnauthorizedException('อีเมลไม่ถูกต้อง');
-
+    // Verify against a dummy hash for unknown emails and return one message,
+    // so neither the response nor its timing reveals which emails exist.
     const passwordMatches = await argon2.verify(
-      user.passwordHash,
+      user?.passwordHash ?? (await this.unknownUserHash()),
       dto.password,
     );
-    if (!passwordMatches) throw new UnauthorizedException('รหัสผ่านไม่ถูกต้อง');
+    if (!user || !passwordMatches)
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
 
     const tokens = await this.signTokens({
       id: String(user._id),

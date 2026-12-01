@@ -103,7 +103,7 @@ describe('Deployment readiness endpoint', () => {
       .expect('Access-Control-Allow-Credentials', 'true')
       .expect(
         'Access-Control-Allow-Headers',
-        'Content-Type, Accept, Authorization',
+        'Content-Type, Accept, Authorization, X-Requested-With',
       );
   });
 

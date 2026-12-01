@@ -14,6 +14,16 @@ Originally developed as a student team project, EasyApartment is now maintained 
 
 *Screenshots use synthetic accounts and test data to demonstrate the interface. They do not contain real tenant records.*
 
+## Case study — payment review history
+
+When a tenant resubmitted a payment slip, the invoice used to lose the previous reviewer's ID and review time. Administrators can now open an invoice and follow each submission, rejection and approval. The history records who changed the status and when. It starts at rollout for existing invoices and at creation for new ones.
+
+The case study follows one disputed payment from the original risk through access rules, implementation and acceptance checks. [Read the case study and verification results (Thai)](docs/payment-review-scope.md) · [View the administrator's screen with sample data](docs/screenshots/invoice-review-history.png)
+
+## Security assessment
+
+A self-assessment against OWASP Top 10 found 14 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, and vulnerable production dependencies. Thirteen are fixed and one is partly fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Five low-severity or informational items remain open. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
+
 ## Features
 
 | Role | Capabilities |
@@ -39,6 +49,7 @@ The administrator dashboard brings payment reviews, maintenance requests, and in
 - Migrated persistence from MongoDB to **PostgreSQL and Prisma**, with SQL migrations and demo seed data.
 - Added role-based authorization and ownership checks so tenants can access only their own records.
 - Implemented session revocation on logout and password changes, together with refresh token rotation.
+- Hardened authentication and uploads: no public self-registration, one sign-in error for unknown emails and wrong passwords, refresh tokens in an HttpOnly cookie instead of `localStorage`, image type checks from file bytes, and security headers on the API and web app.
 - Improved consistency across rooms, contracts, and invoices, including preventing multiple active contracts for one room and restoring meter readings when the latest eligible invoice is deleted.
 - Redesigned the interface with task-focused cards, clear status indicators, keyboard support, responsive layouts, reduced-motion support, and loading, empty, error, and retry states.
 - Added automated tests and **GitHub Actions** builds and checks for pushes and pull requests.

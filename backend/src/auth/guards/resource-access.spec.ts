@@ -23,6 +23,17 @@ import { RefreshStrategy } from '../strategies/refresh.strategy';
 
 type TokenPair = { access_token: string; refresh_token: string };
 
+/** Access token from the body, refresh token from the httpOnly cookie. */
+function withCookie(response: request.Response): TokenPair {
+  const cookies = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
+  const refresh = cookies
+    .find((cookie) => cookie.startsWith('ea_refresh='))
+    ?.split(';')[0]
+    .slice('ea_refresh='.length);
+  if (!refresh) throw new Error('Missing refresh cookie');
+  return { access_token: response.body.access_token, refresh_token: refresh };
+}
+
 describe('Apartment resource access', () => {
   const secret = 'resource-access-test-only';
   const refreshSecret = 'refresh-test-only';
@@ -123,6 +134,11 @@ describe('Apartment resource access', () => {
         {
           provide: PrismaService,
           useValue: {
+            $transaction: async (write: (tx: unknown) => Promise<unknown>) =>
+              write({
+                invoice: { updateMany: updateInvoice },
+                invoiceReviewEvent: { create: jest.fn() },
+              }),
             invoice: {
               findFirst,
               findMany: async () =>
@@ -204,12 +220,32 @@ describe('Apartment resource access', () => {
     const http = request(app.getHttpServer());
     const invoicePath = `/api/v1/invoices/${recordA._id}`;
     const refresh = (value: string) =>
-      http.post('/api/v1/auth/refresh').auth(value, { type: 'bearer' });
+      http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', `ea_refresh=${value}`)
+        .set('X-Requested-With', 'XMLHttpRequest');
     const response = await http
       .post('/api/v1/auth/signin')
       .send(credentials)
       .expect(201);
-    const initial = response.body as TokenPair;
+    expect(response.body.refresh_token).toBeUndefined();
+    const initial = withCookie(response);
+    expect(response.headers['set-cookie'][0]).toMatch(
+      /^ea_refresh=[^;]+; Max-Age=604800; Path=\/api\/v1\/auth; Expires=[^;]+; HttpOnly; SameSite=Lax$/,
+    );
+    // A request without the header (for example a cross-site form) is refused.
+    await http
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', `ea_refresh=${initial.refresh_token}`)
+      .expect(403)
+      // ...and does not clear the cookie (no forced logout by another site).
+      .expect(({ headers }) => expect(headers['set-cookie']).toBeUndefined());
+    // The refresh token is not accepted from an Authorization header.
+    await http
+      .post('/api/v1/auth/refresh')
+      .auth(initial.refresh_token, { type: 'bearer' })
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .expect(401);
     const expired = jwt.sign(
       { sub: tenantA, role: 'tenant' },
       { expiresIn: -1 },
@@ -223,8 +259,9 @@ describe('Apartment resource access', () => {
     expect(attempts.map((response) => response.status).sort()).toEqual([
       201, 403,
     ]);
-    const renewed = attempts.find((response) => response.status === 201)
-      ?.body as TokenPair;
+    const renewed = withCookie(
+      attempts.find((response) => response.status === 201)!,
+    );
     expect(renewed.refresh_token).not.toBe(initial.refresh_token);
     await http
       .get(invoicePath)
@@ -235,7 +272,12 @@ describe('Apartment resource access', () => {
     await http
       .post('/api/v1/auth/logout')
       .auth(renewed.access_token, { type: 'bearer' })
-      .expect(201, { success: true });
+      .expect(201, { success: true })
+      .expect(({ headers }) =>
+        expect(headers['set-cookie'][0]).toMatch(
+          /^ea_refresh=;.*Expires=Thu, 01 Jan 1970/,
+        ),
+      );
     await refresh(renewed.refresh_token).expect(403);
     await http
       .get(invoicePath)

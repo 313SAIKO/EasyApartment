@@ -124,11 +124,25 @@ model Invoice {
   confirmedById     String?       @db.Uuid
   confirmedBy       User?         @relation("ConfirmedInvoices", fields: [confirmedById], references: [id], onDelete: Restrict)
   confirmedAt       DateTime?
+  historyStartedAt  DateTime      @default(now())
+  reviewEvents      InvoiceReviewEvent[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
   @@unique([contractId, billingPeriod])
   @@index([tenantId, createdAt])
+}
+
+model InvoiceReviewEvent {
+  id         Int           @id @default(autoincrement())
+  invoiceId  String        @db.Uuid
+  invoice    Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  actorId    String        @db.Uuid
+  fromStatus PaymentStatus
+  toStatus   PaymentStatus
+  recordedAt DateTime      @default(now())
+
+  @@index([invoiceId, id])
 }
 
 model Maintenance {

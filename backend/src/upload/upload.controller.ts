@@ -4,57 +4,52 @@ import {
   Delete,
   UseInterceptors,
   UploadedFile,
-  BadRequestException,
-  Param,
   Req,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
-import { UploadService } from './upload.service';
+import { IMAGE_UPLOAD_LIMITS, UploadService } from './upload.service';
 import { UsersService } from '../users/users.service';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 
+// Payment slips and maintenance photos are uploaded through their own
+// endpoints, which check ownership and store the image on that record.
 @Controller('upload')
+@UseGuards(AccessTokenGuard)
 export class UploadController {
+  private readonly logger = new Logger(UploadController.name);
+
   constructor(
     private uploadService: UploadService,
     private usersService: UsersService,
   ) {}
 
-  @UseGuards(AccessTokenGuard)
   @Delete('avatars')
   removeAvatar(@Req() req: Request & { user: JwtPayload }) {
     return this.usersService.removeAvatar(req.user.sub);
   }
 
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Roles('tenant')
-  @UseGuards(AccessTokenGuard)
-  @Post(':type')
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadFile(
-    @Param('type') type: string,
+  @Post('avatars')
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
+  async uploadAvatar(
     @UploadedFile() file: Express.Multer.File,
     @Req() req: Request & { user: JwtPayload },
   ) {
-    const allowedTypes = ['avatars', 'slips', 'maintenance'];
-
-    if (!allowedTypes.includes(type)) {
-      throw new BadRequestException('Invalid upload type');
+    const result = await this.uploadService.uploadImage(file, 'avatars');
+    try {
+      return await this.usersService.updateAvatar(
+        req.user.sub,
+        result.secure_url,
+        result.public_id,
+      );
+    } catch (error) {
+      await this.uploadService
+        .deleteImage(result.public_id)
+        .catch(() => this.logger.warn('Avatar cleanup failed'));
+      throw error;
     }
-
-    if (!file) {
-      throw new BadRequestException('File is required');
-    }
-
-    const result = await this.uploadService.uploadImage(file, type);
-
-    return this.usersService.updateAvatar(
-      req.user.sub,
-      result.secure_url,
-      result.public_id,
-    );
   }
 }

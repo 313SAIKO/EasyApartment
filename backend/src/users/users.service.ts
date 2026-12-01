@@ -2,7 +2,6 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma, User, UserRole } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
@@ -10,6 +9,9 @@ import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateUserByAdminDto } from './dto/user.dto';
+
+// Cloudinary public IDs created by UploadService.uploadImage(file, 'avatars').
+const AVATAR_FOLDER = 'EasyApartment/avatars/';
 
 function publicUser(user: User) {
   return {
@@ -55,10 +57,6 @@ export class UsersService {
     return user
       ? { ...publicUser(user), refreshTokenHash: user.refreshTokenHash }
       : null;
-  }
-
-  async create(data: { email: string; passwordHash: string; role?: UserRole }) {
-    return this.insert({ ...data, email: data.email.trim().toLowerCase() });
   }
 
   private async insert(data: Prisma.UserCreateInput) {
@@ -115,8 +113,8 @@ export class UsersService {
       phone: dto.profile.phone,
       idCardNumber: dto.profile.idCardNumber,
       birthDate: dto.profile.birthDate ? new Date(dto.profile.birthDate) : null,
-      avatarUrl: dto.profile.avatarUrl,
-      avatarPublicId: dto.profile.avatarPublicId,
+      avatarUrl: null,
+      avatarPublicId: null,
     });
     return { message: 'User created successfully', temporaryPassword, user };
   }
@@ -129,8 +127,10 @@ export class UsersService {
   ) {
     const user = await this.db.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException();
+    // 400, not 401: a 401 means "session expired" to the web app, which would
+    // refresh and resend the request, doubling the password guesses.
     if (!(await argon2.verify(user.passwordHash, oldPassword)))
-      throw new UnauthorizedException('Incorrect password');
+      throw new BadRequestException('Incorrect password');
     if (
       typeof newPassword !== 'string' ||
       newPassword.length < 8 ||
@@ -158,7 +158,12 @@ export class UsersService {
       where: { id },
       data: { avatarUrl, avatarPublicId },
     });
-    if (user.avatarPublicId && user.avatarPublicId !== avatarPublicId)
+    // Delete only an image this service stored as an avatar, never a slip or
+    // maintenance photo that an older client may have linked to the profile.
+    if (
+      user.avatarPublicId?.startsWith(AVATAR_FOLDER) &&
+      user.avatarPublicId !== avatarPublicId
+    )
       await this.uploadService.deleteImage(user.avatarPublicId);
     return {
       message: 'Avatar updated',

@@ -7,7 +7,7 @@ description: Implement or diagnose EasyApartment React and Next.js data fetching
 
 Adapted from Vercel vercel-react-best-practices; [source pin and routing](../../../docs/agent-skills.md).
 
-- Inspect installed versions and next.config.ts. Baseline is Next 16.1.6, React 19.2.3, React Compiler and Tailwind 4; do not blindly use later-version APIs.
+- Inspect installed versions and next.config.ts. Baseline is Next 16.4.6 (upgraded from 16.1.6 for security advisories), React 19.2.3, React Compiler and Tailwind 4; do not blindly use later-version APIs.
 - Reproduce the slow interaction and capture relevant request waterfall, render profile or bundle evidence. Record route, dataset, viewport and build mode; separate lab and real-user metrics.
 - Parallelize independent reads, preserve mutation order and suppress stale requests. Avoid duplicate effects/fetches.
 - Preserve auth refresh/logout coordination. Do not cache private tenant data across users; verify invalidation on sessions and mutations.

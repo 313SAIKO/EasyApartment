@@ -3,19 +3,17 @@ import {
   Post,
   Body,
   UseInterceptors,
-  ParseFilePipe,
-  MaxFileSizeValidator,
-  FileTypeValidator,
   Get,
   Patch,
   Param,
   UploadedFiles,
   UseGuards,
   Req,
-  Delete, // ✅ เพิ่มตรงนี้
+  Delete,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { MaintenanceService } from './maintenance.service';
+import { IMAGE_UPLOAD_LIMITS } from '../upload/upload.service';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto';
 import { AccessTokenGuard } from '../auth/guards/access-token.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -30,19 +28,14 @@ export class MaintenanceController {
   // =========================
   @UseGuards(AccessTokenGuard)
   @Post()
-  @UseInterceptors(FilesInterceptor('images', 5))
+  // UploadService checks each file's bytes; multer stops oversized bodies early.
+  @UseInterceptors(
+    FilesInterceptor('images', 5, { limits: IMAGE_UPLOAD_LIMITS }),
+  )
   async create(
     @Body() dto: CreateMaintenanceDto,
     @Req() req: any,
-    @UploadedFiles(
-      new ParseFilePipe({
-        fileIsRequired: false,
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
-          new FileTypeValidator({ fileType: /(jpg|jpeg|png)$/ }),
-        ],
-      }),
-    )
+    @UploadedFiles()
     files?: Express.Multer.File[],
   ) {
     return this.maintenanceService.create(dto, req.user.sub, files);

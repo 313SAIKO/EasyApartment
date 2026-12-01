@@ -25,11 +25,13 @@ import { DashboardAdminModule } from './dashboard_Admin/dashboard_admin.module';
       isGlobal: true,
     }),
 
+    // Per client IP. One admin page load makes several API calls, so the
+    // general limit allows normal use; sign-in has its own 5 per minute.
     ThrottlerModule.forRoot({
       throttlers: [
         {
           ttl: 60_000,
-          limit: 10,
+          limit: 120,
         },
       ],
     }),

@@ -23,8 +23,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
       ignoreExpiration: false,
 
-      // secretOrKey: config.get<string>('JWT_SECRET') || '',
-      secretOrKey: config.get<string>('JWT_ACCESS_SECRET') || '',
+      // Fail at startup instead of verifying against an empty secret.
+      secretOrKey: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
     });
   }
 

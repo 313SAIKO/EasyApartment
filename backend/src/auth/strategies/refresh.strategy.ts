@@ -1,20 +1,22 @@
-// src/auth/strategies/refrech.strategy.ts
+// src/auth/strategies/refresh.strategy.ts
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 
 import { PassportStrategy } from '@nestjs/passport';
 
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
 import type { Request } from 'express';
 import { ConfigService } from '@nestjs/config';
 
 import { isUUID } from 'class-validator';
 import type { JwtPayload } from '../types/jwt-payload.type';
+import { readRefreshCookie } from '../refresh-cookie';
 
 @Injectable()
 export class RefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
   constructor(config: ConfigService) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      // Only the httpOnly cookie is accepted; page scripts never hold this token.
+      jwtFromRequest: readRefreshCookie,
 
       ignoreExpiration: false,
 
@@ -25,7 +27,7 @@ export class RefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
   }
 
   validate(req: Request, payload: JwtPayload) {
-    const refreshToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+    const refreshToken = readRefreshCookie(req);
     if (
       !refreshToken ||
       typeof payload.sub !== 'string' ||

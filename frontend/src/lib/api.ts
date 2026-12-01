@@ -1,90 +1,109 @@
 import { uiError } from "./ui-error";
 import axios, { type InternalAxiosRequestConfig } from "axios";
 
-type TokenPair = { access_token: string; refresh_token: string };
+/*
+ * Session storage model
+ * - The access token (15 minutes) lives only in this module's memory.
+ * - The refresh token lives in an httpOnly cookie that the API sets on
+ *   sign-in and rotates on refresh. Page scripts, including an injected one,
+ *   cannot read it. A reload restores the session through /auth/refresh.
+ */
+
 type SessionRequest = InternalAxiosRequestConfig & {
   sessionVersion?: number;
-  refreshToken?: string | null;
   retried?: boolean;
 };
 
-type SignInResult = TokenPair & {
+type SignInResult = {
+  access_token: string;
   user: { id: string; email: string; role: string };
 };
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL;
-const api = axios.create({ baseURL });
-const authApi = axios.create({ baseURL });
+// Credentials let the browser send and store the refresh cookie cross-origin.
+const api = axios.create({ baseURL, withCredentials: true });
+const authApi = axios.create({ baseURL, withCredentials: true });
 
+let accessToken: string | undefined;
 let sessionVersion = 0;
-let refreshInFlight: { token: string; promise: Promise<void> } | undefined;
-let refreshedToken: string | undefined;
+let restoreAttempted = false;
+let refreshInFlight: Promise<boolean> | undefined;
 
-function saveTokens(tokens: TokenPair) {
-  localStorage.setItem("accessToken", tokens.access_token);
-  localStorage.setItem("refreshToken", tokens.refresh_token);
-}
-
-export function clearTokens() {
-  sessionVersion += 1;
-  refreshedToken = undefined;
+// Tokens were kept in localStorage before this change; remove any left behind.
+if (typeof window !== "undefined") {
   localStorage.removeItem("accessToken");
   localStorage.removeItem("refreshToken");
 }
 
-function isTokenPair(data: TokenPair | null | undefined): data is TokenPair {
-  return (
-    typeof data?.access_token === "string" &&
-    data.access_token.length > 0 &&
-    typeof data.refresh_token === "string" &&
-    data.refresh_token.length > 0
-  );
+export function clearTokens() {
+  sessionVersion += 1;
+  accessToken = undefined;
+  restoreAttempted = true;
 }
 
-function refreshSession(token: string) {
-  if (refreshInFlight?.token === token) return refreshInFlight.promise;
-
-  const version = sessionVersion;
-  const promise = authApi
-    .post<TokenPair>("/auth/refresh", {}, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+function requestRefresh(version: number) {
+  return authApi
+    .post<{ access_token?: unknown }>(
+      "/auth/refresh",
+      {},
+      { headers: { "X-Requested-With": "XMLHttpRequest" } },
+    )
     .then(({ data }) => {
-      if (!isTokenPair(data)) throw new Error("Invalid refresh response");
-      if (version !== sessionVersion || localStorage.getItem("refreshToken") !== token) {
-        throw new Error("Session changed during refresh");
+      if (typeof data?.access_token !== "string" || !data.access_token) {
+        throw new Error("Invalid refresh response");
       }
-      saveTokens(data);
-      refreshedToken = data.refresh_token;
-    })
+      if (version !== sessionVersion) return false;
+      accessToken = data.access_token;
+      return true;
+    });
+}
+
+/**
+ * Get a new access token from the refresh cookie. Tabs share one cookie and
+ * each refresh rotates it, so tabs take turns through a Web Lock: a tab that
+ * waited then refreshes with the cookie the previous tab just received.
+ */
+function refreshSession(redirectOnFailure: boolean) {
+  if (refreshInFlight) return refreshInFlight;
+  const version = sessionVersion;
+  const run = () => requestRefresh(version);
+  const locked =
+    typeof navigator !== "undefined" && navigator.locks
+      ? // The lock is held until run() settles; request() resolves to its value.
+        (navigator.locks.request("easyapartment-refresh", run) as unknown as Promise<boolean>)
+      : run();
+  const promise = locked
     .catch((error: unknown) => {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-      if ((status === 401 || status === 403) && version === sessionVersion && localStorage.getItem("refreshToken") === token) {
+      if ((status === 401 || status === 403) && version === sessionVersion) {
         clearTokens();
-        if (window.location.pathname !== "/login") window.location.replace("/login");
+        if (redirectOnFailure && window.location.pathname !== "/login") {
+          window.location.replace("/login");
+        }
+        return false;
       }
       throw error;
     })
     .finally(() => {
-      if (refreshInFlight?.promise === promise) refreshInFlight = undefined;
+      if (refreshInFlight === promise) refreshInFlight = undefined;
     });
-
-  refreshInFlight = { token, promise };
+  refreshInFlight = promise;
   return promise;
 }
 
-api.interceptors.request.use((config: SessionRequest) => {
-  if (typeof window !== "undefined") {
-    if (config.retried && config.sessionVersion !== sessionVersion) {
-      throw new Error("Session changed before retry");
-    }
-    config.sessionVersion = sessionVersion;
-    config.refreshToken = localStorage.getItem("refreshToken");
-    const token = localStorage.getItem("accessToken");
-    if (token) config.headers.set("Authorization", `Bearer ${token}`);
-    else config.headers.delete("Authorization");
+api.interceptors.request.use(async (config: SessionRequest) => {
+  if (typeof window === "undefined") return config;
+  if (config.retried && config.sessionVersion !== sessionVersion) {
+    throw new Error("Session changed before retry");
   }
-
+  // First request after a page load: restore the session from the cookie.
+  if (!accessToken && !restoreAttempted) {
+    restoreAttempted = true;
+    await refreshSession(false).catch(() => false);
+  }
+  config.sessionVersion = sessionVersion;
+  if (accessToken) config.headers.set("Authorization", `Bearer ${accessToken}`);
+  else config.headers.delete("Authorization");
   return config;
 });
 
@@ -98,21 +117,19 @@ api.interceptors.response.use(
     ) {
       throw error;
     }
-
     const config: SessionRequest | undefined = error.config;
-    const token = localStorage.getItem("refreshToken");
-    const accessToken = localStorage.getItem("accessToken");
-    if (!config || config.retried || config.sessionVersion !== sessionVersion || !token) {
+    // Only an expired token is renewed: a request sent without one is
+    // simply unauthenticated.
+    if (
+      !config ||
+      config.retried ||
+      config.sessionVersion !== sessionVersion ||
+      !config.headers.has("Authorization")
+    ) {
       throw error;
     }
-
     config.retried = true;
-    if (config.refreshToken === token) {
-      await refreshSession(token);
-    } else if (token !== refreshedToken || !accessToken) {
-      throw error;
-    }
-
+    if (!(await refreshSession(true))) throw error;
     if (config.sessionVersion !== sessionVersion) throw error;
     return api.request(config);
   },
@@ -121,11 +138,12 @@ api.interceptors.response.use(
 export async function signIn(email: string, password: string) {
   try {
     const { data } = await authApi.post<SignInResult>("/auth/signin", { email, password });
-    if (!isTokenPair(data) || !data.user) return { error: "Login response ไม่ถูกต้อง" };
-
+    if (typeof data?.access_token !== "string" || !data.access_token || !data.user) {
+      return { error: "Login response ไม่ถูกต้อง" };
+    }
     sessionVersion += 1;
-    refreshedToken = undefined;
-    saveTokens(data);
+    restoreAttempted = true;
+    accessToken = data.access_token;
     return { user: data.user };
   } catch (error: unknown) {
     return { error: axios.isAxiosError(error) && error.response?.status === 401
@@ -134,11 +152,12 @@ export async function signIn(email: string, password: string) {
 }
 
 export async function logout() {
+  // Nothing to end if the page never had or restored a session.
+  if (!accessToken && restoreAttempted) return clearTokens();
   const version = sessionVersion;
   try {
-    if (localStorage.getItem("accessToken") || localStorage.getItem("refreshToken")) {
-      await api.post("/auth/logout");
-    }
+    // The API also clears the refresh cookie in this response.
+    await api.post("/auth/logout");
   } finally {
     if (version === sessionVersion) clearTokens();
   }

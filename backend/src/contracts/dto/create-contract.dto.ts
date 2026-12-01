@@ -1,6 +1,7 @@
 // src/contracts/dto/create-contract.dto.ts
 
 import {
+  Max,
   IsUUID,
   IsEnum,
   IsDateString,
@@ -11,14 +12,17 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { MONEY_MAX } from '../../database/limits';
 
 export class FinancialsDto {
   @IsNumber()
   @Min(0)
+  @Max(MONEY_MAX)
   deposit: number;
 
   @IsNumber()
   @Min(0)
+  @Max(MONEY_MAX)
   advancePayment: number;
 }
 
