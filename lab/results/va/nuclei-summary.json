@@ -1,0 +1,68 @@
+[
+  {
+    "severity": "info",
+    "finding": "form-detection",
+    "port": 3001,
+    "count": 1
+  },
+  {
+    "severity": "info",
+    "finding": "weak-csp-detect:missing-script-src",
+    "port": 3001,
+    "count": 1
+  },
+  {
+    "severity": "info",
+    "finding": "tech-detect:next.js",
+    "port": 3001,
+    "count": 2
+  },
+  {
+    "severity": "info",
+    "finding": "options-method",
+    "port": 3001,
+    "count": 1
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:permissions-policy",
+    "port": 3000,
+    "count": 1
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:cross-origin-embedder-policy",
+    "port": 3000,
+    "count": 1
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:cross-origin-resource-policy",
+    "port": 3001,
+    "count": 2
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:strict-transport-security",
+    "port": 3001,
+    "count": 2
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:x-permitted-cross-domain-policies",
+    "port": 3001,
+    "count": 2
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:cross-origin-embedder-policy",
+    "port": 3001,
+    "count": 2
+  },
+  {
+    "severity": "info",
+    "finding": "http-missing-security-headers:cross-origin-opener-policy",
+    "port": 3001,
+    "count": 2
+  }
+]

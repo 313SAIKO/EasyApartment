@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 import { UploadService } from '../upload/upload.service';
 import { requestContext } from './request-context';
@@ -54,6 +57,28 @@ describe('SecurityLog', () => {
     expect(new SecurityLog().emailHash('tenant@example.test')).not.toBe(
       a.emailHash('tenant@example.test'),
     );
+  });
+
+  it('also appends events to SECURITY_LOG_FILE when it is set', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'security-log-'));
+    const file = join(dir, 'security.log');
+    process.env.NODE_ENV = 'production';
+    process.env.SECURITY_LOG_FILE = file;
+    const write = jest
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    try {
+      new SecurityLog().record('auth.logout', 'success', { user_id: 'u-1' });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const line = JSON.parse(
+        readFileSync(file, 'utf8').trim(),
+      ) as SecurityEvent;
+      expect(line).toMatchObject({ event: 'auth.logout', user_id: 'u-1' });
+      expect(write).toHaveBeenCalledTimes(1);
+    } finally {
+      write.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('never lets a failing sink break the request', () => {

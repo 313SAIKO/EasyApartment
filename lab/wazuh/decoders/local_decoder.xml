@@ -1,0 +1,10 @@
+<!--
+  EasyApartment lab: syslog messages tagged easyapartment-api (API security
+  events) or easyapartment-fw (firewall drops) carry one JSON object each.
+  The built-in json decoder only matches logs that start with "{", so this
+  decoder parses the JSON that follows the syslog header.
+-->
+<decoder name="easyapartment">
+  <program_name>^easyapartment-</program_name>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>

@@ -1,0 +1,85 @@
+# Nmap 7.99 scan initiated Tue Dec  1 11:37:20 2026 as: nmap -Pn -sS -sV -p- --min-rate 2000 -oN /results/nmap-perimeter-full.txt 10.10.0.2
+Nmap scan report for easyapartment-lab-firewall-1.easyapartment-lab_outside (10.10.0.2)
+Host is up (0.000087s latency).
+Not shown: 65533 filtered tcp ports (no-response)
+PORT     STATE SERVICE VERSION
+3000/tcp open  ppp?
+3001/tcp open  nessus?
+2 services unrecognized despite returning data. If you know the service/version, please submit the following fingerprints at https://nmap.org/cgi-bin/submit.cgi?new-service :
+==============NEXT SERVICE FINGERPRINT (SUBMIT INDIVIDUALLY)==============
+SF-Port3000-TCP:V=7.99%I=7%D=12/1%Time=6B0EB1BD%P=x86_64-alpine-linux-musl
+SF:%r(GetRequest,3CB,"HTTP/1\.1\x20404\x20Not\x20Found\r\nContent-Security
+SF:-Policy:\x20default-src\x20'self';base-uri\x20'self';font-src\x20'self'
+SF:\x20https:\x20data:;form-action\x20'self';frame-ancestors\x20'self';img
+SF:-src\x20'self'\x20data:;object-src\x20'none';script-src\x20'self';scrip
+SF:t-src-attr\x20'none';style-src\x20'self'\x20https:\x20'unsafe-inline';u
+SF:pgrade-insecure-requests\r\nCross-Origin-Opener-Policy:\x20same-origin\
+SF:r\nCross-Origin-Resource-Policy:\x20same-origin\r\nOrigin-Agent-Cluster
+SF::\x20\?1\r\nReferrer-Policy:\x20no-referrer\r\nStrict-Transport-Securit
+SF:y:\x20max-age=31536000;\x20includeSubDomains\r\nX-Content-Type-Options:
+SF:\x20nosniff\r\nX-DNS-Prefetch-Control:\x20off\r\nX-Download-Options:\x2
+SF:0noopen\r\nX-Frame-Options:\x20SAMEORIGIN\r\nX-Permitted-Cross-Domain-P
+SF:olicies:\x20none\r\nX-XSS-Protection:\x200\r\nVary:\x20Origin\r\nAccess
+SF:-Control-Allow-Credentials:\x20true\r\nContent-Type:\x20application/jso
+SF:n;\x20charset=utf-8\r\nContent-Length:\x2063\r\nETag:\x20W/\"3f-BunLb98
+SF:SCK6azHy0RO08GDnFBek\"\r\nDate:\x20Tue,\x2001\x20Dec\x202026\x2011:38:3
+SF:7\x20GMT\r\nConnection:\x20c")%r(Help,2F,"HTTP/1\.1\x20400\x20Bad\x20Re
+SF:quest\r\nConnection:\x20close\r\n\r\n")%r(NCP,2F,"HTTP/1\.1\x20400\x20B
+SF:ad\x20Request\r\nConnection:\x20close\r\n\r\n")%r(HTTPOptions,3CE,"HTTP
+SF:/1\.1\x20204\x20No\x20Content\r\nContent-Security-Policy:\x20default-sr
+SF:c\x20'self';base-uri\x20'self';font-src\x20'self'\x20https:\x20data:;fo
+SF:rm-action\x20'self';frame-ancestors\x20'self';img-src\x20'self'\x20data
+SF::;object-src\x20'none';script-src\x20'self';script-src-attr\x20'none';s
+SF:tyle-src\x20'self'\x20https:\x20'unsafe-inline';upgrade-insecure-reques
+SF:ts\r\nCross-Origin-Opener-Policy:\x20same-origin\r\nCross-Origin-Resour
+SF:ce-Policy:\x20same-origin\r\nOrigin-Agent-Cluster:\x20\?1\r\nReferrer-P
+SF:olicy:\x20no-referrer\r\nStrict-Transport-Security:\x20max-age=31536000
+SF:;\x20includeSubDomains\r\nX-Content-Type-Options:\x20nosniff\r\nX-DNS-P
+SF:refetch-Control:\x20off\r\nX-Download-Options:\x20noopen\r\nX-Frame-Opt
+SF:ions:\x20SAMEORIGIN\r\nX-Permitted-Cross-Domain-Policies:\x20none\r\nX-
+SF:XSS-Protection:\x200\r\nVary:\x20Origin\r\nAccess-Control-Allow-Credent
+SF:ials:\x20true\r\nAccess-Control-Allow-Methods:\x20GET,HEAD,PUT,PATCH,PO
+SF:ST,DELETE,OPTIONS\r\nAccess-Control-Allow-Headers:\x20Content-Type,\x20
+SF:Accept,\x20Authorization,\x20X-Requested-With\r\nCon");
+==============NEXT SERVICE FINGERPRINT (SUBMIT INDIVIDUALLY)==============
+SF-Port3001-TCP:V=7.99%I=7%D=12/1%Time=6B0EB1B8%P=x86_64-alpine-linux-musl
+SF:%r(NCP,2F,"HTTP/1\.1\x20400\x20Bad\x20Request\r\nConnection:\x20close\r
+SF:\n\r\n")%r(GetRequest,1506,"HTTP/1\.1\x20307\x20Temporary\x20Redirect\r
+SF:\nContent-Security-Policy:\x20frame-ancestors\x20'none';\x20object-src\
+SF:x20'none';\x20base-uri\x20'self';\x20form-action\x20'self'\r\nX-Frame-O
+SF:ptions:\x20DENY\r\nX-Content-Type-Options:\x20nosniff\r\nReferrer-Polic
+SF:y:\x20strict-origin-when-cross-origin\r\nPermissions-Policy:\x20camera=
+SF:\(\),\x20microphone=\(\),\x20geolocation=\(\)\r\nVary:\x20rsc,\x20next-
+SF:router-state-tree,\x20next-router-prefetch,\x20next-router-segment-pref
+SF:etch,\x20Accept-Encoding\r\nx-nextjs-cache:\x20HIT\r\nx-nextjs-prerende
+SF:r:\x201\r\nx-nextjs-prerender:\x201\r\nlocation:\x20/login\r\nx-nextjs-
+SF:stale-time:\x20300\r\nX-Powered-By:\x20Next\.js\r\nCache-Control:\x20s-
+SF:maxage=31536000\r\nETag:\x20\"s98i6wzzpf3cn\"\r\nContent-Type:\x20text/
+SF:html;\x20charset=utf-8\r\nContent-Length:\x204661\r\nDate:\x20Tue,\x200
+SF:1\x20Dec\x202026\x2011:38:37\x20GMT\r\nConnection:\x20close\r\n\r\n<!DO
+SF:CTYPE\x20html><html\x20id=\"__next_error__\"><head><meta\x20charSet=\"u
+SF:tf-8\"/><meta\x20name=\"viewport\"\x20content=\"width=device-width,\x20
+SF:initial-scale=1\"/><link\x20rel=\"preload\"\x20as=\"script\"\x20fetchPr
+SF:i")%r(HTTPOptions,1EE,"HTTP/1\.1\x20405\x20Method\x20Not\x20Allowed\r\n
+SF:Content-Security-Policy:\x20frame-ancestors\x20'none';\x20object-src\x2
+SF:0'none';\x20base-uri\x20'self';\x20form-action\x20'self'\r\nX-Frame-Opt
+SF:ions:\x20DENY\r\nX-Content-Type-Options:\x20nosniff\r\nReferrer-Policy:
+SF:\x20strict-origin-when-cross-origin\r\nPermissions-Policy:\x20camera=\(
+SF:\),\x20microphone=\(\),\x20geolocation=\(\)\r\nvary:\x20rsc,\x20next-ro
+SF:uter-state-tree,\x20next-router-prefetch,\x20next-router-segment-prefet
+SF:ch\r\nAllow:\x20GET\r\nAllow:\x20HEAD\r\nDate:\x20Tue,\x2001\x20Dec\x20
+SF:2026\x2011:38:37\x20GMT\r\nConnection:\x20close\r\n\r\nMethod\x20Not\x2
+SF:0Allowed")%r(RTSPRequest,1EE,"HTTP/1\.1\x20405\x20Method\x20Not\x20Allo
+SF:wed\r\nContent-Security-Policy:\x20frame-ancestors\x20'none';\x20object
+SF:-src\x20'none';\x20base-uri\x20'self';\x20form-action\x20'self'\r\nX-Fr
+SF:ame-Options:\x20DENY\r\nX-Content-Type-Options:\x20nosniff\r\nReferrer-
+SF:Policy:\x20strict-origin-when-cross-origin\r\nPermissions-Policy:\x20ca
+SF:mera=\(\),\x20microphone=\(\),\x20geolocation=\(\)\r\nvary:\x20rsc,\x20
+SF:next-router-state-tree,\x20next-router-prefetch,\x20next-router-segment
+SF:-prefetch\r\nAllow:\x20GET\r\nAllow:\x20HEAD\r\nDate:\x20Tue,\x2001\x20
+SF:Dec\x202026\x2011:38:37\x20GMT\r\nConnection:\x20close\r\n\r\nMethod\x2
+SF:0Not\x20Allowed");
+MAC Address: AE:F9:A7:75:2C:28 (Unknown)
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+# Nmap done at Tue Dec  1 11:38:37 2026 -- 1 IP address (1 host up) scanned in 77.13 seconds

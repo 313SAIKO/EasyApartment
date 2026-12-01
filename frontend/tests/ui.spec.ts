@@ -798,6 +798,8 @@ test("sign-in keeps tokens out of page storage and restores the session from the
 
   const response = await page.goto("/login");
   expect(response?.headers()["x-frame-options"]).toBe("DENY");
+  expect(response?.headers()["x-powered-by"]).toBeUndefined();
+  expect(response?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
   expect(response?.headers()["content-security-policy"]).toContain(
     "frame-ancestors 'none'",
   );

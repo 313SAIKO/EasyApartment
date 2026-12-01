@@ -1,0 +1,20 @@
+---
+# Wazuh indexer users. lab/setup.sh replaces the hash placeholders with bcrypt
+# hashes of the random passwords in lab/.env and writes the result to
+# lab/.generated/. The upstream demo users with published passwords are removed.
+
+_meta:
+  type: "internalusers"
+  config_version: 2
+
+admin:
+  hash: "__ADMIN_HASH__"
+  reserved: true
+  backend_roles:
+  - "admin"
+  description: "Lab administrator"
+
+kibanaserver:
+  hash: "__KIBANASERVER_HASH__"
+  reserved: true
+  description: "Wazuh dashboard service account"

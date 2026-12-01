@@ -1,0 +1,58 @@
+# Nmap 7.99 scan initiated Tue Dec  1 11:38:38 2026 as: nmap -Pn -sT -p 22,80,443,514,3000,5432,5601,9200,55000 -oN /results/nmap-from-web.txt 10.10.20.10 10.10.40.10-12
+Nmap scan report for 10.10.20.10
+Host is up.
+
+PORT      STATE    SERVICE
+22/tcp    filtered ssh
+80/tcp    filtered http
+443/tcp   filtered https
+514/tcp   filtered shell
+3000/tcp  filtered ppp
+5432/tcp  filtered postgresql
+5601/tcp  filtered esmagent
+9200/tcp  filtered wap-wsp
+55000/tcp filtered unknown
+
+Nmap scan report for 10.10.40.10
+Host is up.
+
+PORT      STATE    SERVICE
+22/tcp    filtered ssh
+80/tcp    filtered http
+443/tcp   filtered https
+514/tcp   filtered shell
+3000/tcp  filtered ppp
+5432/tcp  filtered postgresql
+5601/tcp  filtered esmagent
+9200/tcp  filtered wap-wsp
+55000/tcp filtered unknown
+
+Nmap scan report for 10.10.40.11
+Host is up.
+
+PORT      STATE    SERVICE
+22/tcp    filtered ssh
+80/tcp    filtered http
+443/tcp   filtered https
+514/tcp   filtered shell
+3000/tcp  filtered ppp
+5432/tcp  filtered postgresql
+5601/tcp  filtered esmagent
+9200/tcp  filtered wap-wsp
+55000/tcp filtered unknown
+
+Nmap scan report for 10.10.40.12
+Host is up.
+
+PORT      STATE    SERVICE
+22/tcp    filtered ssh
+80/tcp    filtered http
+443/tcp   filtered https
+514/tcp   filtered shell
+3000/tcp  filtered ppp
+5432/tcp  filtered postgresql
+5601/tcp  filtered esmagent
+9200/tcp  filtered wap-wsp
+55000/tcp filtered unknown
+
+# Nmap done at Tue Dec  1 11:38:47 2026 -- 4 IP addresses (4 hosts up) scanned in 9.65 seconds

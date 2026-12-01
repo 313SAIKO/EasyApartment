@@ -1,0 +1,79 @@
+#!/usr/sbin/nft -f
+# EasyApartment lab firewall. Default deny between every zone; each allowed
+# flow below is one line in docs/security/network-lab.md.
+flush ruleset
+
+include "/run/fw/ifaces.nft"   # IF_OUTSIDE IF_DMZ IF_DATA IF_SIEM
+
+define FW_OUTSIDE = 10.10.0.2
+# The Docker host (the lab admin). It owns .1 on every zone bridge, and Docker
+# Desktop's port forwarder may connect from any of them to any firewall address.
+define ADMIN_HOST = { 10.10.0.1, 10.10.10.1, 10.10.20.1, 10.10.40.1 }
+define FW_ADDRS   = { 10.10.0.2, 10.10.10.2, 10.10.20.2, 10.10.40.2 }
+define WEB        = 10.10.10.10
+define API        = 10.10.10.11
+define DB         = 10.10.20.10
+define MANAGER    = 10.10.40.10
+define DASHBOARD  = 10.10.40.12
+
+table ip nat {
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    # Virtual IPs on the outside address, like port-forwarding on a perimeter firewall.
+    iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 3001 dnat to $WEB:3001
+    iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 3000 dnat to $API:3000
+    iifname $IF_OUTSIDE ip daddr $FW_OUTSIDE tcp dport 5601 dnat to $DASHBOARD:5601
+    # The same services published on the host's 127.0.0.1 (8001, 8000, 8443).
+    ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 3001 dnat to $WEB:3001
+    ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 3000 dnat to $API:3000
+    ip saddr $ADMIN_HOST ip daddr $FW_ADDRS tcp dport 5601 dnat to $DASHBOARD:5601
+  }
+
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    # Admin-host traffic leaves with the firewall's address. Docker masquerades
+    # host-local sources on every bridge, which would send replies around the
+    # firewall. Internet traffic keeps its real source address for the SIEM.
+    ip saddr $ADMIN_HOST ct status dnat masquerade
+  }
+}
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+    # Nothing listens on the firewall itself; a scan of it lands here.
+    log group 1 prefix "FW-DROP input " drop
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+
+    # 1. Internet -> DMZ: the published web app and API only.
+    iifname $IF_OUTSIDE oifname $IF_DMZ ct status dnat ip daddr $WEB tcp dport 3001 accept
+    iifname $IF_OUTSIDE oifname $IF_DMZ ct status dnat ip daddr $API tcp dport 3000 accept
+    #    The admin host reaches the same two services through published ports.
+    ip saddr $ADMIN_HOST ct status dnat ip daddr $WEB tcp dport 3001 accept
+    ip saddr $ADMIN_HOST ct status dnat ip daddr $API tcp dport 3000 accept
+    # 2. SIEM dashboard: only from the admin host, never from the internet.
+    ip saddr $ADMIN_HOST ct status dnat ip daddr $DASHBOARD tcp dport 5601 accept
+    # 3. DMZ -> data: only the API, only PostgreSQL.
+    iifname $IF_DMZ oifname $IF_DATA ip saddr $API ip daddr $DB tcp dport 5432 accept
+    # 4. DMZ -> SIEM: the API's log shipper, syslog only.
+    iifname $IF_DMZ oifname $IF_SIEM ip saddr $API ip daddr $MANAGER udp dport 514 accept
+
+    # Everything else is dropped and logged with the zones it tried to cross.
+    iifname $IF_DMZ oifname $IF_DATA log group 1 prefix "FW-DROP dmz->data " drop
+    iifname $IF_OUTSIDE log group 1 prefix "FW-DROP outside->inside " drop
+    oifname $IF_OUTSIDE log group 1 prefix "FW-DROP egress " drop
+    log group 1 prefix "FW-DROP internal " drop
+  }
+
+  chain output {
+    type filter hook output priority filter; policy accept;
+  }
+}

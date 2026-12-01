@@ -1,0 +1,148 @@
+<!--
+  EasyApartment lab detections.
+  100100-100199: API security events (docs/security/security-events.md), JSON via syslog.
+  100200-100299: lab firewall drops (nftables NFLOG -> ulogd JSON), JSON via syslog.
+-->
+<group name="easyapartment,api,">
+
+  <rule id="100100" level="0">
+    <decoded_as>easyapartment</decoded_as>
+    <field name="log_type">^security$</field>
+    <description>EasyApartment API security event</description>
+  </rule>
+
+  <rule id="100101" level="5">
+    <if_sid>100100</if_sid>
+    <field name="event">^auth.login.failure$</field>
+    <description>EasyApartment: failed sign-in ($(reason)) from $(source_ip)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100102" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>EasyApartment: password guessing - 5 failed sign-ins from $(source_ip) within 60 s</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100103" level="3">
+    <if_sid>100100</if_sid>
+    <field name="event">^auth.login.success$</field>
+    <description>EasyApartment: sign-in by $(role) $(user_id) from $(source_ip)</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <rule id="100104" level="12" timeframe="300">
+    <if_sid>100103</if_sid>
+    <if_matched_sid>100102</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>EasyApartment: successful sign-in from $(source_ip) after password guessing</description>
+    <mitre><id>T1110</id><id>T1078</id></mitre>
+  </rule>
+
+  <rule id="100105" level="8">
+    <if_sid>100100</if_sid>
+    <field name="event">^rate_limit.exceeded$</field>
+    <description>EasyApartment: rate limit exceeded by $(source_ip) on $(path)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="100106" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event">^auth.refresh.failure$</field>
+    <field name="reason">^token_reuse$</field>
+    <description>EasyApartment: rotated refresh token replayed for user $(user_id) from $(source_ip)</description>
+    <mitre><id>T1550</id></mitre>
+  </rule>
+
+  <rule id="100107" level="8">
+    <if_sid>100100</if_sid>
+    <field name="event">^auth.refresh.failure$</field>
+    <field name="reason">^missing_csrf_header$</field>
+    <description>EasyApartment: session refresh without the CSRF header from $(source_ip)</description>
+  </rule>
+
+  <rule id="100108" level="5">
+    <if_sid>100100</if_sid>
+    <field name="event">^access.denied$</field>
+    <description>EasyApartment: $(role) $(user_id) denied $(method) $(path)</description>
+  </rule>
+
+  <rule id="100109" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100108</if_matched_sid>
+    <same_field>user_id</same_field>
+    <description>EasyApartment: repeated access-denied for user $(user_id) - probing for privileges</description>
+    <mitre><id>T1069</id></mitre>
+  </rule>
+
+  <rule id="100110" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event">^upload.rejected$</field>
+    <field name="reason">^not_an_image$</field>
+    <description>EasyApartment: file disguised as an image uploaded by $(user_id) from $(source_ip)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+
+  <rule id="100111" level="7">
+    <if_sid>100100</if_sid>
+    <field name="event">^admin.password.reset$</field>
+    <description>EasyApartment: admin $(user_id) reset the password of $(target_user_id)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100112" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event">^admin.user.created$</field>
+    <field name="reason">^role:admin$</field>
+    <description>EasyApartment: new administrator account $(target_user_id) created by $(user_id)</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+
+</group>
+
+<group name="easyapartment,firewall,">
+
+  <rule id="100200" level="0">
+    <decoded_as>easyapartment</decoded_as>
+    <field name="oob.prefix">^FW-DROP</field>
+    <description>Lab firewall drop</description>
+  </rule>
+
+  <rule id="100201" level="3">
+    <if_sid>100200</if_sid>
+    <field name="oob.prefix">input|outside</field>
+    <description>Firewall: inbound connection from $(src_ip) to port $(dest_port) blocked</description>
+    <group>firewall_drop,</group>
+  </rule>
+
+  <rule id="100202" level="10" frequency="15" timeframe="30">
+    <if_matched_sid>100201</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <description>Firewall: port scan from $(src_ip) - 15 blocked ports within 30 s</description>
+    <mitre><id>T1046</id></mitre>
+    <group>recon,</group>
+  </rule>
+
+  <rule id="100203" level="12">
+    <if_sid>100200</if_sid>
+    <field name="oob.prefix">dmz->data</field>
+    <description>Firewall: DMZ host $(src_ip) tried to reach the data zone at $(dest_ip):$(dest_port) - lateral movement</description>
+    <mitre><id>T1021</id></mitre>
+  </rule>
+
+  <rule id="100204" level="10">
+    <if_sid>100200</if_sid>
+    <field name="oob.prefix">egress</field>
+    <description>Firewall: internal host $(src_ip) tried to connect out to $(dest_ip):$(dest_port)</description>
+    <mitre><id>T1041</id></mitre>
+  </rule>
+
+  <!-- Wazuh itself checks for updates; the SIEM zone has no internet by design. -->
+  <rule id="100205" level="3">
+    <if_sid>100204</if_sid>
+    <field name="src_ip">^10.10.40.</field>
+    <description>Firewall: expected - SIEM host $(src_ip) update check to $(dest_ip) blocked</description>
+  </rule>
+
+</group>
