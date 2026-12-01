@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHmac, randomBytes } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
 import { requestContext } from './request-context';
 
 /** Every event the API records. See docs/security/security-events.md. */
@@ -79,9 +80,17 @@ export class SecurityLog {
       : randomBytes(32);
     const off =
       process.env.SECURITY_LOG === 'off' || process.env.NODE_ENV === 'test';
+    // Optional copy to a file, for a log shipper or SIEM agent to forward.
+    const file = process.env.SECURITY_LOG_FILE?.trim();
+    const stream =
+      !off && file ? createWriteStream(file, { flags: 'a' }) : undefined;
+    stream?.on('error', () => undefined);
     this.sink = off
       ? () => undefined
-      : (line) => process.stdout.write(`${line}\n`);
+      : (line) => {
+          process.stdout.write(`${line}\n`);
+          stream?.write(`${line}\n`);
+        };
   }
 
   emailHash(email: string) {

@@ -1,0 +1,50 @@
+[
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: Wildcard Directive",
+    "count": 3
+  },
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: script-src unsafe-inline",
+    "count": 4
+  },
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: style-src unsafe-inline",
+    "count": 4
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "90004",
+    "name": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10109",
+    "name": "Modern Web Application",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Non-Storable Content",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable and Cacheable Content",
+    "count": 3
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable but Non-Cacheable Content",
+    "count": 1
+  }
+]

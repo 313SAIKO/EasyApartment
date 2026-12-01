@@ -1,0 +1,74 @@
+[
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: Wildcard Directive",
+    "count": 4
+  },
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: script-src unsafe-inline",
+    "count": 4
+  },
+  {
+    "risk": "Medium (High)",
+    "plugin": "10055",
+    "name": "CSP: style-src unsafe-inline",
+    "count": 4
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "10044",
+    "name": "Big Redirect Detected (Potential Sensitive Information Leak)",
+    "count": 1
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "90004",
+    "name": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+    "count": 2
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "90004",
+    "name": "Cross-Origin-Opener-Policy Header Missing or Invalid",
+    "count": 2
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "90004",
+    "name": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+    "count": 5
+  },
+  {
+    "risk": "Low (Medium)",
+    "plugin": "10037",
+    "name": "Server Leaks Information via \"X-Powered-By\" HTTP Response Header Field(s)",
+    "count": 4
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10109",
+    "name": "Modern Web Application",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Non-Storable Content",
+    "count": 2
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable and Cacheable Content",
+    "count": 5
+  },
+  {
+    "risk": "Informational (Medium)",
+    "plugin": "10049",
+    "name": "Storable but Non-Cacheable Content",
+    "count": 1
+  }
+]

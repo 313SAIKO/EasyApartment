@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   reactStrictMode: true,
+  // Do not advertise the framework in every response (ZAP 10037).
+  poweredByHeader: false,
   // อนุญาตให้โหลดรูปภาพจาก Unsplash
   images: {
     remotePatterns: [
@@ -34,6 +36,11 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Isolate the browsing context and keep other sites from embedding our
+          // resources (ZAP 90004). COEP is not set: it would block Cloudinary
+          // images, which do not send a Cross-Origin-Resource-Policy header.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
         ],
       },
     ];

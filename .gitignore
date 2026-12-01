@@ -23,3 +23,7 @@ __pycache__/
 
 # Local design exploration and machine-specific verification artifacts
 /output/
+
+# Network lab: generated secrets, certificates and scan output
+/lab/.generated/
+/lab/results/raw/

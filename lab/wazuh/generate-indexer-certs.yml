@@ -1,0 +1,11 @@
+# From wazuh/wazuh-docker v4.14.11 single-node; certificates go to lab/.generated/certs.
+services:
+  generator:
+    image: wazuh/wazuh-certs-generator:0.0.5
+    hostname: wazuh-certs-generator
+    environment:
+      - CERT_TOOL_VERSION=4.14
+      - CERT_TOOL_REPOSITORY=prod
+    volumes:
+      - ../.generated/certs/:/certificates/
+      - ./config/certs.yml:/config/certs.yml
