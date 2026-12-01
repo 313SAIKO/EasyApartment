@@ -21,17 +21,18 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
-  // Headers that are safe with Next.js inline scripts. A script-src policy
-  // would need per-request nonces and is not enabled yet.
+  // "/" goes straight to sign-in. A config redirect answers with headers only;
+  // the page-level redirect returned a full HTML body (ZAP 10044).
+  async redirects() {
+    return [{ source: "/", destination: "/login", permanent: false }];
+  },
+  // Static security headers; the CSP with its per-request nonce is in src/proxy.ts.
   async headers() {
     return [
       {
         source: "/:path*",
         headers: [
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-          },
+          // Content-Security-Policy is set per request with a nonce in src/proxy.ts.
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
