@@ -118,3 +118,23 @@ jobs:
             frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  docker:
+    name: Docker / build API, migration and web images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build backend runtime and migration images
+        run: |
+          docker build --target runtime -t easyapartment-api backend
+          docker build --target migrate -t easyapartment-migrate backend
+      - name: Build web image
+        run: docker build -t easyapartment-web frontend
+      - name: Check the images run as a non-root user
+        run: |
+          for image in easyapartment-api easyapartment-migrate easyapartment-web; do
+            test "$(docker run --rm --entrypoint id "$image" -u)" = 1000
+          done

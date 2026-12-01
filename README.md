@@ -67,6 +67,26 @@ The administrator dashboard brings payment reviews, maintenance requests, and in
 
 <a id="local-setup"></a>
 
+## Run with Docker
+
+Requirements: Docker with Compose v2.
+
+```sh
+cp .env.example .env        # fill in the secrets; .env is not committed
+docker compose up --build
+```
+
+Open [http://localhost:3001](http://localhost:3001). Compose starts the stack in this order:
+
+1. PostgreSQL 18 starts.
+2. A one-off job applies the migrations and creates the demo data.
+3. The API starts at `http://localhost:3000/api/v1`.
+4. The web app starts.
+
+`docker compose down` stops the stack and keeps the data. Adding `-v` also removes the database volume.
+
+The compose file keeps the database on an internal network that is not published to the host, and publishes the API and web app on `127.0.0.1` only. Containers run as a non-root user with a read-only filesystem, all Linux capabilities dropped, and `no-new-privileges`. The API writes [security events](docs/security/security-events.md) to `docker compose logs api`.
+
 ## Local setup
 
 Requirements: **Node.js 24**, npm, and **PostgreSQL 18**.
@@ -76,7 +96,7 @@ Requirements: **Node.js 24**, npm, and **PostgreSQL 18**.
 3. Follow the [frontend setup guide](frontend/README.md) to configure the API URL and start the application.
 4. Open [http://localhost:3001](http://localhost:3001).
 
-Demo accounts use the initial password configured through `SEED_PASSWORD` in your untracked `backend/.env` file:
+Demo accounts use the initial password configured through `SEED_PASSWORD` in your untracked `.env` file (`backend/.env` for the local setup):
 
 | Account | Demo scenario |
 | --- | --- |
