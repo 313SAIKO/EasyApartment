@@ -3,6 +3,13 @@ const { PrismaClient } = require('@prisma/client');
 const { PrismaPg } = require('@prisma/adapter-pg');
 const argon2 = require('argon2');
 
+// Keep these emails in step with src/config/demo.ts.
+const accounts = [
+  ['admin@example.test', 'admin', 'Demo Admin'],
+  ['tenant1@example.test', 'tenant', 'Demo Tenant One'],
+  ['tenant2@example.test', 'tenant', 'Demo Tenant Two'],
+];
+
 async function main() {
   const url = new URL(process.env.DATABASE_URL);
   if (url.pathname !== '/easyapartment_dev')
@@ -10,19 +17,47 @@ async function main() {
   const password = process.env.SEED_PASSWORD;
   if (!password || password.length < 12)
     throw new Error('Set SEED_PASSWORD with at least 12 characters');
+  // DEMO_MODE=true: a public demo whose shared accounts keep this password.
+  // DEMO_RESET=true (demo mode only): also wipe every record first.
+  const demo = process.env.DEMO_MODE === 'true';
+  const reset = demo && process.env.DEMO_RESET === 'true';
+  if (process.env.DEMO_RESET === 'true' && !demo)
+    throw new Error('DEMO_RESET requires DEMO_MODE=true');
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: url.toString() }),
   });
   try {
+    if (reset) {
+      // Public demo only: every start returns the database to the seed data,
+      // so whatever a visitor changed or added is gone for the next one.
+      await db.$transaction([
+        db.invoiceReviewEvent.deleteMany(),
+        db.invoice.deleteMany(),
+        db.maintenance.deleteMany(),
+        db.contract.deleteMany(),
+        db.room.deleteMany(),
+        db.user.deleteMany({
+          where: { email: { notIn: accounts.map(([email]) => email) } },
+        }),
+      ]);
+    }
     const passwordHash = await argon2.hash(password);
-    for (const [email, role, fullName] of [
-      ['admin@example.test', 'admin', 'Demo Admin'],
-      ['tenant1@example.test', 'tenant', 'Demo Tenant One'],
-      ['tenant2@example.test', 'tenant', 'Demo Tenant Two'],
-    ]) {
+    for (const [email, role, fullName] of accounts) {
       await db.user.upsert({
         where: { email },
-        update: {},
+        // Demo mode puts the published password and profile back each start.
+        update: demo
+          ? {
+              role,
+              fullName,
+              passwordHash,
+              phone: null,
+              idCardNumber: null,
+              birthDate: null,
+              avatarUrl: null,
+              avatarPublicId: null,
+            }
+          : {},
         create: { email, role, fullName, passwordHash },
       });
     }
@@ -114,7 +149,7 @@ async function main() {
       });
     });
     console.log(
-      'Demo accounts, two rooms, active contract, invoice and maintenance request ready',
+      `Demo accounts, two rooms, active contract, invoice and maintenance request ready${reset ? ' (database reset)' : ''}`,
     );
   } finally {
     await db.$disconnect();
