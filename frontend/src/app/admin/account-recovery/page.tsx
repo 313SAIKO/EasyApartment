@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import axios from "axios";
 import { KeyRound, ShieldCheck, EyeOff } from "lucide-react";
 import api from "@/lib/api";
+import { uiError } from "@/lib/ui-error";
 import { PageHeader } from "@/components/ui";
 
 export default function AccountRecoveryPage() {
@@ -29,10 +30,15 @@ export default function AccountRecoveryPage() {
       setResultEmail(email.trim());
       setVerified(false);
     } catch (failure) {
+      const status = axios.isAxiosError(failure)
+        ? failure.response?.status
+        : undefined;
       setError(
-        axios.isAxiosError(failure) && failure.response?.status === 404
+        status === 404
           ? "ไม่พบบัญชีผู้เช่าที่ใช้อีเมลนี้"
-          : "รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง",
+          : status === 403
+            ? uiError(failure, "บัญชีนี้รีเซ็ตรหัสผ่านไม่ได้")
+            : "รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง",
       );
     } finally {
       setBusy(false);

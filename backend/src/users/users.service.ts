@@ -1,8 +1,10 @@
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { DEMO_ACCOUNT_LOCKED, isLockedDemoAccount } from '../config/demo';
 import { Prisma, User, UserRole } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import * as argon2 from 'argon2';
@@ -140,6 +142,11 @@ export class UsersService {
         reason,
         user_id: id,
       });
+    // A visitor must not lock everyone else out of the shared demo accounts.
+    if (isLockedDemoAccount(user.email)) {
+      failed('demo_account_locked');
+      throw new ForbiddenException(DEMO_ACCOUNT_LOCKED);
+    }
     if (!(await argon2.verify(user.passwordHash, oldPassword))) {
       failed('wrong_current_password');
       throw new BadRequestException('Incorrect password');
@@ -199,6 +206,12 @@ export class UsersService {
   }
 
   async resetTenantPassword(email: string) {
+    if (isLockedDemoAccount(email)) {
+      this.securityLog.record('admin.password.reset', 'failure', {
+        reason: 'demo_account_locked',
+      });
+      throw new ForbiddenException(DEMO_ACCOUNT_LOCKED);
+    }
     const temporaryPassword = randomBytes(18).toString('base64url');
     const where = {
       email: email.trim().toLowerCase(),

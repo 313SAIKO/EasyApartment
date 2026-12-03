@@ -1,6 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import { ForbiddenException } from '@nestjs/common';
+import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { SecurityLog } from '../security/security-log.service';
@@ -82,5 +91,67 @@ describe('UsersService', () => {
     expect(insert.mock.calls[0][0].data).toEqual(
       expect.objectContaining({ avatarUrl: null, avatarPublicId: null }),
     );
+  });
+
+  describe('in demo mode', () => {
+    const previous = process.env.DEMO_MODE;
+    beforeEach(() => {
+      process.env.DEMO_MODE = 'true';
+    });
+    afterEach(() => {
+      if (previous === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = previous;
+    });
+
+    it('refuses to change a shared demo account password', async () => {
+      findUnique.mockResolvedValueOnce({
+        id: userId,
+        email: 'tenant1@example.test',
+        passwordHash: 'unused',
+      });
+      await expect(
+        service.changePassword(userId, 'old', 'new-password', 'new-password'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an admin reset of a shared demo account', async () => {
+      await expect(
+        service.resetTenantPassword(' Tenant1@Example.test '),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('still lets other accounts change their password', async () => {
+      findUnique.mockResolvedValueOnce({
+        id: userId,
+        email: 'visitor@example.test',
+        passwordHash: await argon2.hash('current-password'),
+      });
+      await expect(
+        service.changePassword(
+          userId,
+          'current-password',
+          'new-password',
+          'new-password',
+        ),
+      ).resolves.toEqual({ message: 'Password changed successfully' });
+    });
+  });
+
+  it('lets demo accounts change their password outside demo mode', async () => {
+    delete process.env.DEMO_MODE;
+    findUnique.mockResolvedValueOnce({
+      id: userId,
+      email: 'tenant1@example.test',
+      passwordHash: await argon2.hash('current-password'),
+    });
+    await expect(
+      service.changePassword(
+        userId,
+        'current-password',
+        'new-password',
+        'new-password',
+      ),
+    ).resolves.toEqual({ message: 'Password changed successfully' });
   });
 });

@@ -1,6 +1,8 @@
 import axios from "axios";
 const messages: Record<string, string> = {
   "Incorrect password": "รหัสผ่านปัจจุบันไม่ถูกต้อง",
+  "Demo account password cannot be changed":
+    "บัญชีทดลองนี้เปลี่ยนรหัสผ่านไม่ได้ เพื่อให้ผู้อื่นเข้าใช้งานต่อได้",
   "Email already exists": "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้อีเมลอื่น",
   "No active room for tenant":
     "ยังไม่มีห้องพักที่มีสัญญาใช้งาน กรุณาติดต่อผู้ดูแล",

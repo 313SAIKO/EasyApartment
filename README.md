@@ -8,7 +8,7 @@ The interface is currently in Thai, including date and currency formatting.
 
 EasyApartment began as a six-person university project. I built the maintenance request workflow, from the REST API to the screens for tenants and staff. I now maintain the project independently with the team's permission. Since taking it on, I have replaced MongoDB with PostgreSQL and Prisma, redesigned the dashboards, and added automated API and browser tests.
 
-**Live demo:** [easyapartment-web.onrender.com](https://easyapartment-web.onrender.com). It runs on Render's free plan, so the first visit after a quiet period can take about a minute. Use Chrome or Edge, because Safari blocks the session cookie shared between the web and API subdomains. Demo account credentials are shared with reviewers on request. All demo data is synthetic.
+**Live demo:** [easyapartment-web.onrender.com](https://easyapartment-web.onrender.com). It runs on Render's free plan, so the first visit after a quiet period can take about a minute. Use Chrome or Edge, because Safari blocks the session cookie shared between the web and API subdomains. Demo account credentials are shared with reviewers on request. All demo data is synthetic. The demo accounts cannot change their password, and the database returns to the demo data whenever the API restarts, so each reviewer starts from the same state.
 
 [Changes since the team project](#improvements-to-the-original-project) · [Try the project locally](#suggested-walkthrough) · [Testing and CI](#testing-and-ci)
 

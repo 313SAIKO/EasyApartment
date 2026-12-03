@@ -28,8 +28,16 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # The password you give reviewers for the demo accounts (12+ characters,
+      # used nowhere else). Entered in the Render dashboard, never in this file.
       - key: SEED_PASSWORD
-        generateValue: true
+        sync: false
+      # Public demo: the shared accounts cannot change their password, and every
+      # start (including waking from sleep) resets the database to the seed data.
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_RESET
+        value: "true"
       - key: JWT_ACCESS_EXPIRATION
         value: "900"
       - key: JWT_REFRESH_EXPIRATION
