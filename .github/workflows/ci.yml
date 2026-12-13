@@ -110,7 +110,7 @@ jobs:
         run: npm run test:ui
       - name: Upload browser test report and failure traces
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: browser-test-results
           path: |
