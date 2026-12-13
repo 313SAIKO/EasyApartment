@@ -1,4 +1,8 @@
 # Weekly update pull requests; each one runs the full CI before review.
+# Major version jumps for the packages below need a planned migration (NestJS),
+# are not checked by CI (ESLint has no CI step), or must track the Node 24
+# runtime (@types/node), so Dependabot does not open them automatically.
+# Security updates are not affected by these ignore rules.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,6 +15,15 @@ updates:
         patterns: ["prisma", "@prisma/*"]
       nestjs:
         patterns: ["@nestjs/*"]
+    ignore:
+      - dependency-name: "@nestjs/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "globals"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        versions: [">=25"]
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -19,6 +32,16 @@ updates:
     groups:
       next:
         patterns: ["next", "eslint-config-next"]
+      # react and react-dom must always move to the same version together.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+    ignore:
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        versions: [">=25"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
