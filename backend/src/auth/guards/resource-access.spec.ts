@@ -15,9 +15,12 @@ import { InvoicesService } from '../../invoices/invoices.service';
 import { RoomsController } from '../../rooms/rooms.controller';
 import { RoomsService } from '../../rooms/rooms.service';
 import { UploadService } from '../../upload/upload.service';
-import { UsersService } from '../../users/users.service';
+import {
+  type RefreshTokenState,
+  UsersService,
+} from '../../users/users.service';
 import { AuthController } from '../auth.controller';
-import { AuthService } from '../auth.service';
+import { AuthService, REFRESH_GRACE_MS } from '../auth.service';
 import { JwtStrategy } from '../strategies/jwt.strategy';
 import { RefreshStrategy } from '../strategies/refresh.strategy';
 import { SecurityLogModule } from '../../security/security-log.module';
@@ -103,6 +106,10 @@ describe('Apartment resource access', () => {
     passwordHash: '',
     sessionVersion: 0,
     refreshTokenHash: null as string | null,
+    previousRefreshTokenHash: null as string | null,
+    refreshTokenId: null as string | null,
+    refreshFamilyId: null as string | null,
+    refreshRotatedAt: null as Date | null,
   };
   let app: INestApplication<App>;
   const events: SecurityEvent[] = [];
@@ -177,9 +184,10 @@ describe('Apartment resource access', () => {
                 where: {
                   id: string;
                   refreshTokenHash?: string;
+                  refreshFamilyId?: string;
                   sessionVersion?: number;
                 };
-                data: {
+                data: Partial<RefreshTokenState> & {
                   refreshTokenHash: string | null;
                   sessionVersion?: { increment: number };
                 };
@@ -188,13 +196,16 @@ describe('Apartment resource access', () => {
                   where.id !== user._id ||
                   (where.sessionVersion !== undefined &&
                     where.sessionVersion !== user.sessionVersion) ||
+                  (where.refreshFamilyId !== undefined &&
+                    where.refreshFamilyId !== user.refreshFamilyId) ||
                   (where.refreshTokenHash !== undefined &&
                     where.refreshTokenHash !== user.refreshTokenHash)
                 )
                   return { count: 0 };
-                user.refreshTokenHash = data.refreshTokenHash;
-                if (data.sessionVersion)
-                  user.sessionVersion += data.sessionVersion.increment;
+                const { sessionVersion, ...state } = data;
+                Object.assign(user, state);
+                if (sessionVersion)
+                  user.sessionVersion += sessionVersion.increment;
                 return { count: 1 };
               },
             },
@@ -276,19 +287,16 @@ describe('Apartment resource access', () => {
       refresh(initial.refresh_token),
       refresh(initial.refresh_token),
     ]);
-    expect(attempts.map((response) => response.status).sort()).toEqual([
-      201, 403,
-    ]);
-    const renewed = withCookie(
-      attempts.find((response) => response.status === 201)!,
-    );
+    // Both callers get the same replacement, so neither is signed out.
+    expect(attempts.map((response) => response.status)).toEqual([201, 201]);
+    const [renewed, alsoRenewed] = attempts.map(withCookie);
+    expect(alsoRenewed.refresh_token).toBe(renewed.refresh_token);
     expect(renewed.refresh_token).not.toBe(initial.refresh_token);
     await http
       .get(invoicePath)
       .auth(renewed.access_token, { type: 'bearer' })
       .expect(200)
       .expect(({ body }) => expect(body._id).toBe(recordA._id));
-    await refresh(initial.refresh_token).expect(403);
     await http
       .post('/api/v1/auth/logout')
       .auth(renewed.access_token, { type: 'bearer' })
@@ -312,7 +320,7 @@ describe('Apartment resource access', () => {
       'missing_csrf_header',
     ]);
     expect(seen).toContainEqual(['auth.refresh.success', '']);
-    expect(seen).toContainEqual(['auth.refresh.failure', 'token_reuse']);
+    expect(seen).toContainEqual(['auth.refresh.success', 'grace_reissue']);
     expect(seen).toContainEqual(['auth.logout', '']);
     expect(seen.at(-1)).toEqual(['auth.refresh.failure', 'session_revoked']);
     // A refused refresh is logged once, not again as a generic 403.
@@ -331,6 +339,108 @@ describe('Apartment resource access', () => {
       credentials.email,
     ])
       expect(logged).not.toContain(secret);
+  });
+
+  describe('refresh token rotation', () => {
+    const signIn = async () =>
+      withCookie(
+        await request(app.getHttpServer())
+          .post('/api/v1/auth/signin')
+          .send(credentials)
+          .expect(201),
+      );
+    const refresh = (value: string) =>
+      request(app.getHttpServer())
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', `ea_refresh=${value}`)
+        .set('X-Requested-With', 'XMLHttpRequest');
+    const rotate = async (value: string) =>
+      withCookie(await refresh(value).expect(201));
+    const profile = (accessToken: string) =>
+      request(app.getHttpServer())
+        .get('/api/v1/auth/profile')
+        .auth(accessToken, { type: 'bearer' });
+    const age = (milliseconds: number) => {
+      user.refreshRotatedAt = new Date(
+        user.refreshRotatedAt!.getTime() - milliseconds,
+      );
+    };
+    beforeEach(() => {
+      events.length = 0;
+    });
+
+    it('returns the lost replacement within the grace window', async () => {
+      const initial = await signIn();
+      const lost = await rotate(initial.refresh_token);
+      const rotatedAt = user.refreshRotatedAt;
+      const recovered = await rotate(initial.refresh_token);
+      expect(recovered.refresh_token).toBe(lost.refresh_token);
+      // Reissuing must not extend the window.
+      expect(user.refreshRotatedAt).toBe(rotatedAt);
+      await profile(recovered.access_token).expect(200);
+      await rotate(recovered.refresh_token);
+    });
+
+    it('ends the session when a token is replayed after the window', async () => {
+      const initial = await signIn();
+      const current = await rotate(initial.refresh_token);
+      age(REFRESH_GRACE_MS + 1_000);
+      await refresh(initial.refresh_token).expect(403);
+      expect(events.at(-1)).toMatchObject({ reason: 'token_reuse' });
+      await refresh(current.refresh_token).expect(403);
+      await profile(current.access_token).expect(401);
+    });
+
+    it('ends the session at once for a token older than the previous one', async () => {
+      const initial = await signIn();
+      const second = await rotate(initial.refresh_token);
+      const third = await rotate(second.refresh_token);
+      await refresh(initial.refresh_token).expect(403);
+      expect(events.at(-1)).toMatchObject({ reason: 'token_reuse' });
+      await refresh(third.refresh_token).expect(403);
+    });
+
+    it('keeps a newer sign-in when an older device refreshes', async () => {
+      const older = await signIn();
+      const newer = await signIn();
+      await refresh(older.refresh_token).expect(403);
+      expect(events.at(-1)).toMatchObject({ reason: 'session_replaced' });
+      await profile(newer.access_token).expect(200);
+      await rotate(newer.refresh_token);
+    });
+
+    it('does not reissue after logout, even inside the window', async () => {
+      const initial = await signIn();
+      const current = await rotate(initial.refresh_token);
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/logout')
+        .auth(current.access_token, { type: 'bearer' })
+        .expect(201);
+      await refresh(initial.refresh_token).expect(403);
+      expect(events.at(-1)).toMatchObject({ reason: 'session_revoked' });
+    });
+
+    it('continues a session issued before token families existed', async () => {
+      await signIn();
+      const legacy = jwt.sign(
+        {
+          sub: tenantA,
+          email: user.email,
+          role: user.role,
+          version: user.sessionVersion,
+        },
+        { secret: refreshSecret, expiresIn: 60, jwtid: 'legacy' },
+      );
+      Object.assign(user, {
+        refreshTokenHash: await hash(legacy),
+        refreshTokenId: null,
+        refreshFamilyId: null,
+      });
+      const lost = await rotate(legacy);
+      const recovered = await rotate(legacy);
+      expect(recovered.refresh_token).toBe(lost.refresh_token);
+      await rotate(recovered.refresh_token);
+    });
   });
 
   it('records a refused request with the user, route and status', async () => {

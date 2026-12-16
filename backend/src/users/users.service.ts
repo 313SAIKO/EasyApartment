@@ -16,6 +16,15 @@ import { SecurityLog } from '../security/security-log.service';
 // Cloudinary public IDs created by UploadService.uploadImage(file, 'avatars').
 const AVATAR_FOLDER = 'EasyApartment/avatars/';
 
+/** The refresh token currently accepted for a user, and the one it replaced. */
+export type RefreshTokenState = {
+  refreshTokenHash: string;
+  previousRefreshTokenHash: string | null;
+  refreshTokenId: string;
+  refreshFamilyId: string;
+  refreshRotatedAt: Date | null;
+};
+
 function publicUser(user: User) {
   return {
     _id: user.id,
@@ -59,7 +68,14 @@ export class UsersService {
   async findByIdWithRefresh(id: string) {
     const user = await this.db.user.findUnique({ where: { id } });
     return user
-      ? { ...publicUser(user), refreshTokenHash: user.refreshTokenHash }
+      ? {
+          ...publicUser(user),
+          refreshTokenHash: user.refreshTokenHash,
+          previousRefreshTokenHash: user.previousRefreshTokenHash,
+          refreshTokenId: user.refreshTokenId,
+          refreshFamilyId: user.refreshFamilyId,
+          refreshRotatedAt: user.refreshRotatedAt,
+        }
       : null;
   }
 
@@ -77,25 +93,40 @@ export class UsersService {
     }
   }
 
-  setRefreshTokenHash(
+  startRefreshFamily(
     id: string,
-    refreshTokenHash: string | null,
-    sessionVersion?: number,
+    state: RefreshTokenState,
+    sessionVersion: number,
   ) {
     return this.db.user.updateMany({
       where: { id, sessionVersion },
-      data: { refreshTokenHash },
+      data: state,
     });
   }
 
-  async replaceRefreshTokenHash(
+  /** Compare-and-swap on the current hash, so one token rotates only once. */
+  async rotateRefreshToken(
     id: string,
-    previousHash: string,
-    nextHash: string,
+    currentHash: string,
+    next: RefreshTokenState,
   ) {
     const result = await this.db.user.updateMany({
-      where: { id, refreshTokenHash: previousHash },
-      data: { refreshTokenHash: nextHash },
+      where: { id, refreshTokenHash: currentHash },
+      data: next,
+    });
+    return result.count === 1;
+  }
+
+  /** Revoke only while this family is current, so that a replay racing with a
+   * new sign-in cannot end the new session. */
+  async revokeRefreshFamily(
+    id: string,
+    refreshFamilyId: string,
+    sessionVersion: number,
+  ) {
+    const result = await this.db.user.updateMany({
+      where: { id, refreshFamilyId, sessionVersion },
+      data: { refreshTokenHash: null, sessionVersion: { increment: 1 } },
     });
     return result.count === 1;
   }

@@ -147,6 +147,38 @@ async function main() {
     await page.waitForURL(/\/login$/);
     step('logout removes the cookie; /admin then redirects to /login');
 
+    // 7. The API rotates the token but the browser never gets the response.
+    const refreshUrl = 'http://localhost:3000/api/v1/auth/refresh';
+    const signOut = page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).first();
+    const currentCookie = async () =>
+      (await context.cookies(refreshUrl)).find((c) => c.name === 'ea_refresh')?.value;
+    const refreshElsewhere = (value) =>
+      fetch(refreshUrl, {
+        method: 'POST',
+        headers: { cookie: `ea_refresh=${value}`, 'x-requested-with': 'XMLHttpRequest' },
+      });
+    await page.getByLabel('อีเมล', { exact: true }).fill(email);
+    await page.getByLabel('รหัสผ่าน', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+    await page.waitForURL(/\/admin$/);
+    await signOut.waitFor();
+    const stale = await currentCookie();
+    assert.equal((await refreshElsewhere(stale)).status, 201);
+    assert.equal(await currentCookie(), stale, 'the browser still holds the old cookie');
+    await page.reload();
+    await signOut.waitFor();
+    assert.match(page.url(), /\/admin$/);
+    assert.notEqual(await currentCookie(), stale);
+    step('a lost refresh response no longer signs the user out');
+
+    // 8. Replaying a token from before the last rotation ends the session.
+    await page.reload();
+    await signOut.waitFor();
+    assert.equal((await refreshElsewhere(stale)).status, 403);
+    await page.goto('/admin');
+    await page.waitForURL(/\/login$/);
+    step('replaying an old token revokes the session in the browser too');
+
   } catch (error) {
     console.error(api.log().slice(-2000));
     throw error;

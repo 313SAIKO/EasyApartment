@@ -614,15 +614,19 @@ async function main() {
       refresh(logins[1].refresh_token),
       refresh(logins[1].refresh_token),
     ]);
+    // Concurrent or repeated use within the grace window returns the one
+    // replacement token, so a lost response does not end the session.
     assert.deepEqual(
-      attempts.map((result) => result.status).sort(),
-      [201, 403],
+      attempts.map((result) => result.status),
+      [201, 201],
     );
-    const renewedResponse = attempts.find((result) => result.status === 201);
     const renewed = {
-      ...renewedResponse.body,
-      refresh_token: refreshCookie(renewedResponse),
+      ...attempts[0].body,
+      refresh_token: refreshCookie(attempts[0]),
     };
+    assert.equal(refreshCookie(attempts[1]), renewed.refresh_token);
+    const lateRetry = await refresh(logins[1].refresh_token).expect(201);
+    assert.equal(refreshCookie(lateRetry), renewed.refresh_token);
     await auth(http.get(`${api}/auth/profile`), renewed.access_token).expect(
       200,
     );
@@ -633,6 +637,31 @@ async function main() {
     await auth(http.get(`${api}/auth/profile`), renewed.access_token).expect(
       401,
     );
+    // Replay after the grace window ends that session for both holders.
+    const victim = await signIn(emails[1], password);
+    const victimNext = await refresh(victim.refresh_token).expect(201);
+    const rotation = await db.user.findUniqueOrThrow({
+      where: { email: emails[1] },
+    });
+    await db.user.update({
+      where: { email: emails[1] },
+      data: {
+        refreshRotatedAt: new Date(
+          rotation.refreshRotatedAt.getTime() - 31_000,
+        ),
+      },
+    });
+    await refresh(victim.refresh_token).expect(403);
+    await refresh(refreshCookie(victimNext)).expect(403);
+    await auth(
+      http.get(`${api}/auth/profile`),
+      victimNext.body.access_token,
+    ).expect(401);
+    // An older device refreshing does not end a newer sign-in.
+    const olderDevice = await signIn(emails[1], password);
+    const newerDevice = await signIn(emails[1], password);
+    await refresh(olderDevice.refresh_token).expect(403);
+    await refresh(newerDevice.refresh_token).expect(201);
     await auth(http.delete(`${api}/contracts/${contract._id}`), admin).expect(
       200,
     );
@@ -652,7 +681,10 @@ async function main() {
       'admin.password.reset:',
       'auth.refresh.failure:session_revoked',
       'auth.refresh.failure:missing_csrf_header',
+      'auth.refresh.failure:token_reuse',
+      'auth.refresh.failure:session_replaced',
       'auth.refresh.success:',
+      'auth.refresh.success:grace_reissue',
       'auth.logout:',
       'access.denied:',
       'upload.rejected:not_an_image',

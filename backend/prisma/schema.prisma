@@ -17,6 +17,12 @@ model User {
   email            String        @unique
   passwordHash     String
   refreshTokenHash String?
+  // Rotation state: the replaced token, the current token's ID, the sign-in
+  // both belong to, and when the replacement happened.
+  previousRefreshTokenHash String?
+  refreshTokenId           String?
+  refreshFamilyId          String?
+  refreshRotatedAt         DateTime?
   sessionVersion   Int           @default(0)
   role             UserRole      @default(tenant)
   fullName         String?

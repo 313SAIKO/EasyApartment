@@ -31,11 +31,13 @@ API เขียนเหตุการณ์ด้านความปลอ�
 | --- | --- | --- | --- |
 | `auth.login.failure` | low | `unknown_email`, `wrong_password` | เข้าสู่ระบบไม่สำเร็จ ถ้า IP เดียวผิดหลายครั้ง อาจเป็นการเดารหัส ถ้าหลาย IP ใช้ `email_hash` เดียวกัน อาจเป็นการโจมตีบัญชีนั้น |
 | `auth.login.success` | info | | เข้าสู่ระบบสำเร็จ ถ้าตามหลังความล้มเหลวหลายครั้ง ควรตรวจสอบ |
-| `auth.refresh.failure` | medium | `token_reuse` | refresh token ที่เซ็นถูกต้องแต่ถูกหมุนไปแล้วถูกส่งมาซ้ำ อาจเป็น token ที่ถูกขโมย หรือคำตอบที่หายระหว่างเปลี่ยนหน้า (ดู F-11) |
+| `auth.refresh.failure` | medium | `token_reuse` | refresh token ที่ถูกหมุนไปแล้วถูกใช้ซ้ำหลังช่วงผ่อนผัน 30 วินาที หรือเก่ากว่ารุ่นก่อนหน้า อาจเป็น token ที่ถูกขโมย ระบบเพิกถอน session นั้นทันที (ดู F-11) |
+| | | `session_replaced` | token จากการเข้าสู่ระบบครั้งก่อน ซึ่งมีการเข้าสู่ระบบใหม่มาแทนแล้ว เช่น จากอีกเครื่อง session ใหม่ไม่ถูกกระทบ |
 | | | `session_revoked` | token จาก session ที่ logout หรือเปลี่ยนรหัสไปแล้ว |
-| | | `concurrent_refresh` | สองคำขอใช้ token เดียวกันพร้อมกัน |
+| | | `concurrent_refresh` | token ถูกเปลี่ยนระหว่างดำเนินการทั้งสองรอบ พบได้ยาก เพราะคำขอพร้อมกันตามปกติได้ token ใหม่ตัวเดียวกัน |
 | | | `missing_csrf_header` | ไม่มี `X-Requested-With` อาจเป็นฟอร์มจากเว็บอื่น (CSRF) |
 | `auth.refresh.success` | info | | ต่อ session สำเร็จ เกิดทุกครั้งที่โหลดหน้า |
+| | | `grace_reissue` | คืน token ใหม่ตัวเดิมภายใน 30 วินาที เพราะเบราว์เซอร์อาจไม่ได้รับคำตอบแรก ถ้า `source_ip` ต่างจากคำขอก่อนหน้า ควรตรวจสอบ |
 | `auth.logout` | info | | ออกจากระบบ |
 | `auth.password.changed` | info | | ผู้ใช้เปลี่ยนรหัสผ่าน ทุก session เดิมถูกเพิกถอน |
 | `auth.password.change_failed` | low | `wrong_current_password`, `invalid_new_password` | เปลี่ยนรหัสไม่สำเร็จ ถ้าใส่รหัสเดิมผิดบ่อย อาจเป็น session ที่ถูกยึดและกำลังเดารหัส |
@@ -64,6 +66,6 @@ API เขียนเหตุการณ์ด้านความปลอ�
 
 - `auth.login.failure` จาก `source_ip` เดียวกัน 5 ครั้งใน 1 นาที แล้วตามด้วย `rate_limit.exceeded` → การเดารหัส
 - `auth.login.failure` ที่มี `email_hash` เดียวกันจากมากกว่า 3 IP ใน 10 นาที → การเดารหัสแบบกระจาย IP (ยังไม่มีการจำกัดต่อบัญชี ดู O-5)
-- `auth.refresh.failure` ที่เป็น `token_reuse` → ตรวจ session ของ `user_id` นั้น
+- `auth.refresh.failure` ที่เป็น `token_reuse` → session ถูกเพิกถอนแล้ว ให้ตรวจว่า `user_id` นั้นถูกขโมย token หรือไม่
 - `access.denied` จาก `user_id` เดียวกัน 10 ครั้งใน 5 นาที → การไล่ลองสิทธิ์
 - `upload.rejected` ที่เป็น `not_an_image` → ไฟล์ปลอม ควรตรวจผู้ใช้คนนั้น
