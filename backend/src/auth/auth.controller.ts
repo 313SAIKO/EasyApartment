@@ -75,6 +75,7 @@ export class AuthController {
           req.user.sub,
           req.user.refreshToken,
           req.user.version,
+          req.user.family,
         );
       setRefreshCookie(res, refresh_token);
       return { access_token };

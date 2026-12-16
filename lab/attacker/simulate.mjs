@@ -43,15 +43,10 @@ const { access_token: token } = await login.json();
 const stolenCookie = refreshCookie(login);
 step('sign-in with stolen password', 201, login.status);
 
-// 3. The victim's browser refreshes; the attacker replays the old token (T1550).
-const rotated = await refresh(stolenCookie);
-step('legitimate refresh', 201, rotated.status);
-step('replay of the rotated refresh token', 403, (await refresh(stolenCookie)).status);
+// 3. Refresh without the CSRF header, as a forged cross-site form would.
+step('refresh without CSRF header', 403, (await refresh(stolenCookie, false)).status);
 
-// 4. Refresh without the CSRF header, as a forged cross-site form would.
-step('refresh without CSRF header', 403, (await refresh(refreshCookie(rotated), false)).status);
-
-// 5. Script disguised as a photo in a maintenance request (T1190).
+// 4. Script disguised as a photo in a maintenance request (T1190).
 const form = new FormData();
 form.append('title', 'Water leak');
 form.append('description', 'Lab attack simulation');
@@ -67,7 +62,7 @@ const upload = await fetch(`${API}/maintenance`, {
 });
 step('disguised upload', 400, upload.status);
 
-// 6. Probing administrator endpoints with the tenant token (T1069).
+// 5. Probing administrator endpoints with the tenant token (T1069).
 const probes = [];
 for (const path of [
   '/rooms', '/contracts', '/invoices', '/maintenance', '/dashboard-admin/summary',
@@ -78,5 +73,14 @@ for (const path of [
   );
 }
 step('admin endpoint probing (9 requests)', '403 x9', probes.join(','));
+
+// 6. The victim's browser refreshes twice; the attacker then replays the first
+// token (T1550). A replay within 30 s of the first rotation would count as a lost
+// response. This step is last because the API ends the whole session.
+const rotated = await refresh(stolenCookie);
+const current = await refresh(refreshCookie(rotated));
+step('legitimate refreshes', '201,201', `${rotated.status},${current.status}`);
+step('replay of the rotated refresh token', 403, (await refresh(stolenCookie)).status);
+step('session revoked after the replay', 403, (await refresh(refreshCookie(current))).status);
 
 writeFileSync('/results/simulation.json', JSON.stringify(results, null, 2));

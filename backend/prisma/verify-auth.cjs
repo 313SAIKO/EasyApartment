@@ -49,14 +49,16 @@ async function main() {
         .set('Cookie', cookie)
         .set('X-Requested-With', 'XMLHttpRequest');
     const refreshed = await refresh(cookieOf(login)).expect(201);
-    await refresh(cookieOf(login)).expect(403);
+    // A repeat inside the grace window returns the same replacement.
+    const repeated = await refresh(cookieOf(login)).expect(201);
+    assert.equal(cookieOf(repeated), cookieOf(refreshed));
     await http
       .post('/auth/logout')
       .auth(refreshed.body.access_token, { type: 'bearer' })
       .expect(201);
     await refresh(cookieOf(refreshed)).expect(403);
     console.log(
-      'PostgreSQL auth verified: admin-only registration, login, profile, cookie rotation, replay rejection, logout revocation',
+      'PostgreSQL auth verified: admin-only registration, login, profile, cookie rotation, grace reissue, logout revocation',
     );
   } finally {
     await db.user.deleteMany({ where: { email } });

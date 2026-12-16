@@ -20,6 +20,16 @@ import { SecurityLog } from '../security/security-log.service';
 
 export const INVALID_CREDENTIALS = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
 
+/** How long the previous refresh token still gets its replacement back. */
+export const REFRESH_GRACE_MS = 30_000;
+
+type TokenUser = {
+  _id: string;
+  email: string;
+  role: string;
+  sessionVersion: number;
+};
+
 @Injectable()
 export class AuthService {
   private dummyHash?: Promise<string>;
@@ -39,63 +49,50 @@ export class AuthService {
   private normalizeEmail(email: string) {
     return email.trim().toLowerCase(); //ทำให้อีเมลเป็นมาตรฐานเดียวกัน ลบช่องว่างข้างหน้า-ข้างหลัง + แปลงเป็นตัวพิมพ์เล็กทั้งหมด
   }
-  private async signTokens(user: {
-    id: string;
-    email: string;
-    role: string;
-    sessionVersion: number;
-  }) {
-    const accessSecret = this.config.getOrThrow<string>('JWT_ACCESS_SECRET');
+  private signAccessToken(user: TokenUser) {
+    return this.jwtService.signAsync(this.payload(user), {
+      secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      expiresIn: parseInt(
+        this.config.get<string>('JWT_ACCESS_EXPIRATION') ?? '900',
+        10,
+      ),
+    });
+  }
 
-    const refreshSecret = this.config.getOrThrow<string>('JWT_REFRESH_SECRET');
-
-    const accessExp = parseInt(
-      this.config.get<string>('JWT_ACCESS_EXPIRATION') ?? '900',
-      10,
+  /**
+   * The same ID, family and issue time always produce the same token. That
+   * lets a lost response be answered again without storing the token itself.
+   */
+  private signRefreshToken(
+    user: TokenUser,
+    id: string,
+    family: string,
+    issuedAt: Date,
+  ) {
+    return this.jwtService.signAsync(
+      {
+        ...this.payload(user),
+        family,
+        iat: Math.floor(issuedAt.getTime() / 1000),
+      },
+      {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        expiresIn: parseInt(
+          this.config.get<string>('JWT_REFRESH_EXPIRATION') ?? '604800',
+          10,
+        ),
+        jwtid: id,
+      },
     );
+  }
 
-    const refreshExp = parseInt(
-      this.config.get<string>('JWT_REFRESH_EXPIRATION') ?? '604800',
-      10,
-    );
-
-    const payload = {
-      sub: user.id,
+  private payload(user: TokenUser) {
+    return {
+      sub: String(user._id),
       email: user.email,
       role: user.role,
       version: user.sessionVersion,
     };
-
-    const [access_token, refresh_token] = await Promise.all([
-      this.jwtService.signAsync(payload, {
-        secret: accessSecret,
-        expiresIn: accessExp,
-      }),
-
-      this.jwtService.signAsync(payload, {
-        secret: refreshSecret,
-        expiresIn: refreshExp,
-        jwtid: randomUUID(),
-      }),
-    ]);
-
-    return { access_token, refresh_token };
-  }
-
-  private async storeRefreshHash(
-    userId: string,
-    refreshToken: string,
-    version: number,
-  ) {
-    const hash = await argon2.hash(refreshToken);
-
-    const result = await this.usersService.setRefreshTokenHash(
-      userId,
-      hash,
-      version,
-    );
-    if (!result.count)
-      throw new UnauthorizedException('Session changed; sign in again');
   }
 
   async signIn(dto: AuthDto) {
@@ -118,25 +115,33 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    const tokens = await this.signTokens({
-      id: String(user._id),
-      email: user.email,
-      role: user.role,
-      sessionVersion: user.sessionVersion,
-    });
-
-    await this.storeRefreshHash(
+    const refreshTokenId = randomUUID();
+    const refreshFamilyId = randomUUID();
+    const [access_token, refresh_token] = await Promise.all([
+      this.signAccessToken(user),
+      this.signRefreshToken(user, refreshTokenId, refreshFamilyId, new Date()),
+    ]);
+    const stored = await this.usersService.startRefreshFamily(
       String(user._id),
-      tokens.refresh_token,
+      {
+        refreshTokenHash: await argon2.hash(refresh_token),
+        previousRefreshTokenHash: null,
+        refreshTokenId,
+        refreshFamilyId,
+        refreshRotatedAt: null,
+      },
       user.sessionVersion,
     );
+    if (!stored.count)
+      throw new UnauthorizedException('Session changed; sign in again');
     this.securityLog.record('auth.login.success', 'success', {
       user_id: String(user._id),
       role: user.role,
     });
 
     return {
-      ...tokens,
+      access_token,
+      refresh_token,
       user: {
         id: user._id,
         email: user.email,
@@ -147,9 +152,12 @@ export class AuthService {
     };
   }
 
-  async refreshTokens(userId: string, refreshToken: string, version?: number) {
-    const user = await this.usersService.findByIdWithRefresh(userId);
-
+  async refreshTokens(
+    userId: string,
+    refreshToken: string,
+    version?: number,
+    family?: string,
+  ) {
     const refused = (reason: string) => {
       this.securityLog.record('auth.refresh.failure', 'failure', {
         reason,
@@ -157,34 +165,87 @@ export class AuthService {
       });
       return new ForbiddenException('Access denied');
     };
-    // Logged out, password changed or reset since this token was issued.
-    if (!user?.refreshTokenHash || user.sessionVersion !== version)
-      throw refused('session_revoked');
 
-    const matches = await argon2.verify(user.refreshTokenHash, refreshToken);
-    // A correctly signed token that was already rotated: replay of an old or
-    // stolen refresh token, or a lost response during a page change.
-    if (!matches) throw refused('token_reuse');
+    // A second pass is needed only when another request rotated this same
+    // token in between; by then it is the previous token.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const user = await this.usersService.findByIdWithRefresh(userId);
+      // Logged out, password changed or reset since this token was issued.
+      if (!user?.refreshTokenHash || user.sessionVersion !== version)
+        throw refused('session_revoked');
 
-    const tokens = await this.signTokens({
-      id: userId,
-      email: user.email,
-      role: user.role,
-      sessionVersion: user.sessionVersion,
-    });
-    const hash = await argon2.hash(tokens.refresh_token);
-    const rotated = await this.usersService.replaceRefreshTokenHash(
-      userId,
-      user.refreshTokenHash,
-      hash,
-    );
-    if (!rotated) throw refused('concurrent_refresh');
-    this.securityLog.record('auth.refresh.success', 'success', {
-      user_id: userId,
-      role: user.role,
-    });
+      const succeeded = async (refresh_token: string, reason?: string) => {
+        const access_token = await this.signAccessToken(user);
+        this.securityLog.record('auth.refresh.success', 'success', {
+          reason,
+          user_id: userId,
+          role: user.role,
+        });
+        return { access_token, refresh_token };
+      };
 
-    return tokens;
+      if (await argon2.verify(user.refreshTokenHash, refreshToken)) {
+        const refreshTokenId = randomUUID();
+        // Sessions from before families existed get one on first rotation.
+        const refreshFamilyId = user.refreshFamilyId ?? randomUUID();
+        const refreshRotatedAt = new Date();
+        const next = await this.signRefreshToken(
+          user,
+          refreshTokenId,
+          refreshFamilyId,
+          refreshRotatedAt,
+        );
+        const rotated = await this.usersService.rotateRefreshToken(
+          userId,
+          user.refreshTokenHash,
+          {
+            refreshTokenHash: await argon2.hash(next),
+            previousRefreshTokenHash: user.refreshTokenHash,
+            refreshTokenId,
+            refreshFamilyId,
+            refreshRotatedAt,
+          },
+        );
+        if (rotated) return succeeded(next);
+        continue;
+      }
+
+      // The browser may never have received the replacement (page change,
+      // closed tab, dropped connection). For a short time, answer with that
+      // same replacement. Nothing is written, so the window cannot be extended.
+      if (
+        user.previousRefreshTokenHash &&
+        user.refreshTokenId &&
+        user.refreshFamilyId &&
+        user.refreshRotatedAt &&
+        Date.now() - user.refreshRotatedAt.getTime() <= REFRESH_GRACE_MS &&
+        (await argon2.verify(user.previousRefreshTokenHash, refreshToken))
+      )
+        return succeeded(
+          await this.signRefreshToken(
+            user,
+            user.refreshTokenId,
+            user.refreshFamilyId,
+            user.refreshRotatedAt,
+          ),
+          'grace_reissue',
+        );
+
+      // A newer sign-in (for example on another device) took over. This is
+      // not theft, and must not sign the newer session out.
+      if (!family || family !== user.refreshFamilyId)
+        throw refused('session_replaced');
+
+      // Two parties hold tokens from one sign-in. Which one is the user is
+      // unknown, so end the session for both.
+      await this.usersService.revokeRefreshFamily(
+        userId,
+        family,
+        user.sessionVersion,
+      );
+      throw refused('token_reuse');
+    }
+    throw refused('concurrent_refresh');
   }
 
   async logout(userId: string) {

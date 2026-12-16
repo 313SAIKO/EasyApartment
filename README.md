@@ -26,7 +26,7 @@ The case study follows one disputed payment from the original risk through acces
 
 ## Security assessment
 
-A self-assessment against OWASP Top 10 found 16 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, vulnerable production dependencies, missing security event logging, and a Content Security Policy without `script-src`. Fifteen are fixed and one is partly fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Security events are written as JSON lines for a SIEM ([event reference](docs/security/security-events.md)). Three low-severity or informational items remain open. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
+A self-assessment against OWASP Top 10 found 16 issues, including open self-registration, user enumeration, refresh tokens in `localStorage`, deletion of other users' files through a client-chosen Cloudinary ID, vulnerable production dependencies, missing security event logging, and a Content Security Policy without `script-src`. All 16 are fixed. Each fixed exploit was replayed against the code before and after the change, 106 automated checks now pass, and `npm audit` reports no known vulnerabilities in production dependencies. Security events are written as JSON lines for a SIEM ([event reference](docs/security/security-events.md)). Two informational items remain open: per-account sign-in throttling and signed URLs for payment slips. [Read the report (Thai)](docs/security/pentest-report-2026-12.md)
 
 ## Network lab
 
@@ -56,7 +56,7 @@ The administrator dashboard brings payment reviews, maintenance requests, and in
 
 - Migrated persistence from MongoDB to **PostgreSQL and Prisma**, with SQL migrations and demo seed data.
 - Added role-based authorization and ownership checks so tenants can access only their own records.
-- Implemented session revocation on logout and password changes, together with refresh token rotation.
+- Implemented session revocation on logout and password changes, together with refresh token rotation, a 30-second grace window for lost responses, and session revocation when an old token is replayed.
 - Hardened authentication and uploads: no public self-registration, one sign-in error for unknown emails and wrong passwords, refresh tokens in an HttpOnly cookie instead of `localStorage`, image type checks from file bytes, and security headers on the API and web app.
 - Improved consistency across rooms, contracts, and invoices, including preventing multiple active contracts for one room and restoring meter readings when the latest eligible invoice is deleted.
 - Redesigned the interface with task-focused cards, clear status indicators, keyboard support, responsive layouts, reduced-motion support, and loading, empty, error, and retry states.

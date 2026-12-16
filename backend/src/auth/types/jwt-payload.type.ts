@@ -3,4 +3,6 @@ export interface JwtPayload {
   version?: number;
   email: string;
   role: string;
+  /** Refresh tokens only: the sign-in this token descends from. */
+  family?: string;
 }
