@@ -1,6 +1,7 @@
 // Shared demo accounts. Keep this list in step with prisma/seed.cjs.
 export const DEMO_ACCOUNT_EMAILS: readonly string[] = [
   'admin@example.test',
+  'admin@saiko.ceo',
   'tenant1@example.test',
   'tenant2@example.test',
 ];

@@ -6,6 +6,7 @@ const argon2 = require('argon2');
 // Keep these emails in step with src/config/demo.ts.
 const accounts = [
   ['admin@example.test', 'admin', 'Demo Admin'],
+  ['admin@saiko.ceo', 'admin', 'Saiko Admin'],
   ['tenant1@example.test', 'tenant', 'Demo Tenant One'],
   ['tenant2@example.test', 'tenant', 'Demo Tenant Two'],
 ];
