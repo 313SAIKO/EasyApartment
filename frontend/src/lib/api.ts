@@ -97,7 +97,8 @@ api.interceptors.request.use(async (config: SessionRequest) => {
     throw new Error("Session changed before retry");
   }
   // First request after a page load: restore the session from the cookie.
-  if (!accessToken && !restoreAttempted) {
+  // Requests sent while that is running wait for the same restore.
+  if (!accessToken && (!restoreAttempted || refreshInFlight)) {
     restoreAttempted = true;
     await refreshSession(false).catch(() => false);
   }
