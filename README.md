@@ -109,6 +109,7 @@ Demo accounts use the initial password configured through `SEED_PASSWORD` in you
 | Account | Demo scenario |
 | --- | --- |
 | `admin@example.test` | Administrator workspace. |
+| `admin@saiko.ceo` | Second administrator, same access. |
 | `tenant1@example.test` | Tenant in DEMO-101, with a contract, a November 2026 invoice, and a maintenance request. |
 | `tenant2@example.test` | Tenant without an active contract. |
 

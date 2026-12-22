@@ -103,10 +103,15 @@ describe('UsersService', () => {
       else process.env.DEMO_MODE = previous;
     });
 
-    it('refuses to change a shared demo account password', async () => {
+    it.each([
+      'admin@example.test',
+      'admin@saiko.ceo',
+      'tenant1@example.test',
+      'tenant2@example.test',
+    ])('refuses to change the password of %s', async (email) => {
       findUnique.mockResolvedValueOnce({
         id: userId,
-        email: 'tenant1@example.test',
+        email,
         passwordHash: 'unused',
       });
       await expect(
