@@ -36,7 +36,7 @@ A [network lab](docs/security/network-lab.md) (Thai) runs the app in zones behin
 
 | Role | Capabilities |
 | --- | --- |
-| Administrator | View room availability, register tenants, manage contracts, issue rent and utility invoices, review payment receipts, manage maintenance requests, and export CSV reports. |
+| Administrator | View room availability, add and delete rooms, register tenants, manage contracts, issue rent and utility invoices, review payment receipts, manage maintenance requests, and export CSV reports. |
 | Tenant | View personal contracts and invoices, upload proof of payment, report maintenance issues, update profile information, and change passwords. |
 
 The administrator dashboard brings payment reviews, maintenance requests, and invoice creation into one workspace. Rooms can be searched and filtered by floor and status. The tenant dashboard highlights the latest invoice and payment progress, with four primary navigation items on mobile.
@@ -116,7 +116,7 @@ Demo accounts use the initial password configured through `SEED_PASSWORD` in you
 
 ## Suggested walkthrough
 
-1. Sign in as an administrator, review the room overview, and open a room's details.
+1. Sign in as an administrator, review the room overview, add a room, and open its details.
 2. Register a tenant in an available room, create a contract, and retrieve the temporary password.
 3. Issue an invoice using the latest meter readings, then sign in as the tenant to view it.
 4. Upload a bank transfer receipt as the tenant, then return to the administrator workspace to verify the payment. **Uploading images requires Cloudinary configuration.**

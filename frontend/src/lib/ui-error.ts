@@ -20,6 +20,8 @@ const messages: Record<string, string> = {
     "ลบได้เฉพาะบิลที่ยังไม่ชำระและไม่มีหลักฐานการชำระเงิน",
   "Delete the latest room invoice first to preserve meter readings":
     "กรุณาลบบิลล่าสุดของห้องก่อน เพื่อให้เลขมิเตอร์ถูกต้อง",
+  "Room has contract, invoice or maintenance history":
+    "ลบห้องนี้ไม่ได้ เพราะมีประวัติสัญญา บิล หรืองานแจ้งซ่อมอยู่",
   "Room meter readings have changed":
     "เลขมิเตอร์ของห้องเปลี่ยนแล้ว กรุณาโหลดข้อมูลใหม่",
   "A record with these values already exists":

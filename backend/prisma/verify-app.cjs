@@ -311,6 +311,29 @@ async function main() {
       ])
       .expect(201);
     assert.equal(bulk.body.count, 2);
+    // Only an admin can delete a room, and only one without any history.
+    const [unused, reported] = bulk.body.data.map((item) => item._id);
+    const removeRoom = (id) => http.delete(`${api}/rooms/${id}`);
+    await removeRoom(unused).expect(401);
+    await auth(removeRoom(unused), tenantA).expect(403);
+    await auth(removeRoom('not-a-uuid'), admin).expect(404);
+    await db.maintenance.create({
+      data: {
+        roomId: reported,
+        reportedById: users[1].id,
+        title: 'Room deletion check',
+        description: 'Keeps the room',
+        images: [],
+      },
+    });
+    await auth(removeRoom(reported), admin).expect(409);
+    assert.equal(
+      await db.room.count({ where: { id: { in: [unused, reported] } } }),
+      2,
+    );
+    await auth(removeRoom(unused), admin).expect(200);
+    assert.equal(await db.room.count({ where: { id: unused } }), 0);
+    await auth(removeRoom(unused), admin).expect(404);
     await auth(http.patch(`${api}/rooms/${room._id}/status`), admin)
       .send({ status: 'occupied' })
       .expect(409);
@@ -366,6 +389,10 @@ async function main() {
         .expect(201)
     ).body;
     assert.equal(invoice.amounts.grandTotal, 4000);
+    // The database cascades nothing here: contract and invoice both stay.
+    await auth(removeRoom(room._id), admin).expect(409);
+    assert(await db.contract.findUnique({ where: { id: contract._id } }));
+    assert(await db.invoice.findUnique({ where: { id: invoice._id } }));
     // Amounts beyond Decimal(12,2) are rejected by validation, not the database.
     await auth(http.post(`${api}/invoices`), admin)
       .send({

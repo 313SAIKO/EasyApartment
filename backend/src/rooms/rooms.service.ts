@@ -108,6 +108,33 @@ export class RoomsService {
     );
   }
 
+  /** Only a room without records can go: past contracts, invoices and
+   * maintenance requests must keep pointing at the room they were about. */
+  async remove(id: string) {
+    if (!isUUID(id)) throw new NotFoundException('Room not found');
+    return this.db.$transaction(
+      async (tx) => {
+        const room = await tx.room.findUnique({
+          where: { id },
+          select: {
+            _count: {
+              select: { contracts: true, invoices: true, maintenance: true },
+            },
+          },
+        });
+        if (!room) throw new NotFoundException('Room not found');
+        if (Object.values(room._count).some((count) => count > 0)) {
+          throw new ConflictException(
+            'Room has contract, invoice or maintenance history',
+          );
+        }
+        await tx.room.delete({ where: { id } });
+        return { message: 'Room deleted successfully' };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
   async createMany(dtos: CreateRoomDto[]) {
     if (
       dtos.some(
