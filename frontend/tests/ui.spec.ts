@@ -242,6 +242,173 @@ test("reduced motion preserves room keyboard access and dialog focus", async ({
   expect(duration).toBeLessThanOrEqual(0.00001);
 });
 
+test("admin adds a room once, sees it in the grid and gets focus back", async ({
+  page,
+}) => {
+  await setup(page);
+  const posts: unknown[] = [];
+  let summaryReads = 0;
+  await page.route("**/api/v1/dashboard-admin/summary", (route) => {
+    summaryReads += 1;
+    return route.fallback();
+  });
+  await page.route("**/api/v1/rooms", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    return route.fulfill({
+      status: 201,
+      json: {
+        ...room,
+        ...body,
+        _id: "22222222-2222-4222-8222-222222222222",
+        monthlyPrice: body.prices,
+        furniture: body.amenities,
+      },
+    });
+  });
+  await page.goto("/admin");
+  const trigger = page.getByRole("button", { name: "เพิ่มห้อง", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "เพิ่มห้องพัก" });
+  await dialog.getByLabel("เลขห้อง").fill(" 305 ");
+  await dialog.getByLabel("ชั้น", { exact: true }).fill("3");
+  await dialog.getByLabel("ประเภทห้อง").selectOption("deluxe");
+  await dialog.getByLabel("ค่าเช่าต่อเดือน (บาท)").fill("5500.50");
+  await dialog.getByLabel("มิเตอร์น้ำเริ่มต้น (หน่วย)").fill("12.5");
+  await dialog.getByLabel("มิเตอร์ไฟเริ่มต้น (หน่วย)").fill("340");
+  await dialog.getByLabel(/สิ่งอำนวยความสะดวก/).fill("แอร์, WiFi, , แอร์");
+  await dialog.getByRole("button", { name: "บันทึกห้อง" }).click();
+  await expect(page.getByText("เพิ่มห้อง 305 แล้ว")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "ปิด", exact: true }).click();
+  await expect(trigger).toBeFocused();
+  await expect(
+    page
+      .getByRole("region", { name: "ภาพรวมห้องพัก" })
+      .getByRole("button", { name: "305", exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => summaryReads).toBeGreaterThan(1);
+  expect(posts).toEqual([
+    {
+      roomNumber: "305",
+      floor: 3,
+      roomType: "deluxe",
+      prices: 5500.5,
+      amenities: ["แอร์", "WiFi"],
+      lastMeterReading: { water: 12.5, electric: 340 },
+    },
+  ]);
+});
+
+test("add room form rejects bad input and keeps values when the number is taken", async ({
+  page,
+}) => {
+  await setup(page);
+  let posts = 0;
+  await page.route("**/api/v1/rooms", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts += 1;
+    return route.fulfill({
+      status: 409,
+      json: { message: "A record with these values already exists" },
+    });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "เพิ่มห้อง", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "เพิ่มห้องพัก" });
+  const number = dialog.getByLabel("เลขห้อง");
+  const price = dialog.getByLabel("ค่าเช่าต่อเดือน (บาท)");
+  const save = dialog.getByRole("button", { name: "บันทึกห้อง" });
+  await number.fill("   ");
+  await price.fill("-1");
+  await save.click();
+  expect(
+    await price.evaluate((input: HTMLInputElement) => input.validity.valid),
+  ).toBe(false);
+  await price.fill("3000");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toHaveText("กรุณากรอกเลขห้อง");
+  expect(posts).toBe(0);
+  await number.fill("101");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("มีห้อง 101 อยู่แล้ว");
+  await expect(number).toHaveValue("101");
+  await expect(price).toHaveValue("3000");
+  await expect(save).toBeEnabled();
+  expect(posts).toBe(1);
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+});
+
+test("admin deletes a room only after confirming, and it leaves the grid", async ({
+  page,
+}) => {
+  await setup(page);
+  let deletes = 0;
+  await page.route(`**/api/v1/rooms/${id}`, (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    deletes += 1;
+    return route.fulfill({ json: { message: "Room deleted successfully" } });
+  });
+  await page.goto("/admin");
+  const roomButton = page.getByRole("button", { name: "101", exact: true });
+  await roomButton.click();
+  const details = page.getByRole("dialog", { name: "รายละเอียด", exact: true });
+  const confirm = page.getByRole("dialog", { name: "ยืนยันการลบห้อง" });
+  await details.getByRole("button", { name: "ลบห้อง" }).click();
+  await expect(confirm).toContainText("ลบห้อง 101 ถาวร");
+  await confirm.getByRole("button", { name: "ปิด", exact: true }).click();
+  await expect(details).toBeVisible();
+  expect(deletes).toBe(0);
+  await details.getByRole("button", { name: "ลบห้อง" }).click();
+  await confirm.getByRole("button", { name: "ยืนยัน", exact: true }).click();
+  await expect(page.getByText("ลบห้อง 101 แล้ว")).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await expect(roomButton).toHaveCount(0);
+  expect(deletes).toBe(1);
+});
+
+test("a room with history or a tenant cannot be deleted from the grid", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/v1/rooms", (route) =>
+    route.fulfill({
+      json: [
+        room,
+        {
+          ...room,
+          _id: "22222222-2222-4222-8222-222222222222",
+          roomNumber: "202",
+          status: "occupied",
+        },
+      ],
+    }),
+  );
+  await page.route(`**/api/v1/rooms/${id}`, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { message: "Room has contract, invoice or maintenance history" },
+    }),
+  );
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "202", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "รายละเอียด", exact: true });
+  await expect(details.getByRole("button", { name: "ลบห้อง" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "101", exact: true }).click();
+  await details.getByRole("button", { name: "ลบห้อง" }).click();
+  await page
+    .getByRole("dialog", { name: "ยืนยันการลบห้อง" })
+    .getByRole("button", { name: "ยืนยัน", exact: true })
+    .click();
+  await expect(page.getByText(/ลบห้องนี้ไม่ได้ เพราะมีประวัติ/)).toBeVisible();
+  await page.getByRole("button", { name: "ปิด", exact: true }).click();
+  await expect(details).toContainText("ห้อง 101");
+});
+
 test("room search and status filters combine, reset and preserve keyboard detail access", async ({
   page,
 }) => {

@@ -11,6 +11,7 @@ import RevenueChart from "@/components/RevenueChart";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import {
   X,
+  Trash2,
   User,
   FileText,
   BedDouble,
@@ -27,6 +28,7 @@ import {
   ArrowRight,
   Building2,
 } from "lucide-react";
+import AddRoomForm from "@/components/AddRoomForm";
 import Modal from "@/components/Modal";
 import ModalAlert from "@/components/ModalAlert";
 import { StatusBadge } from "@/components/ui";
@@ -64,6 +66,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addRoomOpen, setAddRoomOpen] = useState(false);
   const [newFurniture, setNewFurniture] = useState("");
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertType, setAlertType] = useState<"success" | "error" | "info">(
@@ -111,6 +115,60 @@ export default function AdminDashboard() {
     setNewFurniture("");
     setSelectedRoom(room);
     setIsModalOpen(true);
+  };
+
+  // The change is already saved; a failed refresh only leaves older totals.
+  const refreshSummary = () => {
+    fetchWithAuth("/dashboard-admin/summary")
+      .then(setSummary)
+      .catch((error) => console.error("Summary Refresh Error:", error));
+  };
+
+  const handleRoomCreated = (room: Room) => {
+    const floor = Number(room.floor);
+    setFloors((previous) => {
+      const rooms = [
+        ...(previous.find((item) => item.floor === floor)?.rooms ?? []),
+        room,
+      ].sort((a, b) => (a.roomNumber < b.roomNumber ? -1 : 1));
+      return [
+        ...previous.filter((item) => item.floor !== floor),
+        { floor, rooms },
+      ].sort((a, b) => b.floor - a.floor);
+    });
+    setAddRoomOpen(false);
+    setAlertType("success");
+    setAlertMessage(`เพิ่มห้อง ${room.roomNumber} แล้ว`);
+    setAlertOpen(true);
+    refreshSummary();
+  };
+
+  const handleDeleteRoom = async () => {
+    if (saving || !selectedRoom) return;
+    const { _id, roomNumber } = selectedRoom;
+    setSaving(true);
+    try {
+      await fetchWithAuth(`/rooms/${_id}`, { method: "DELETE" });
+      setFloors((previous) =>
+        previous
+          .map((item) => ({
+            ...item,
+            rooms: item.rooms.filter((room) => room._id !== _id),
+          }))
+          .filter((item) => item.rooms.length > 0),
+      );
+      setIsModalOpen(false);
+      setAlertType("success");
+      setAlertMessage(`ลบห้อง ${roomNumber} แล้ว`);
+      refreshSummary();
+    } catch (error) {
+      setAlertType("error");
+      setAlertMessage(uiError(error, "ลบห้องไม่สำเร็จ"));
+    } finally {
+      setSaving(false);
+      setConfirmDelete(false);
+      setAlertOpen(true);
+    }
   };
 
   // ✅ ฟังก์ชันอัปเดตเฟอร์นิเจอร์ (รักษาข้อมูลเก่าไว้ครบถ้วน)
@@ -181,10 +239,21 @@ export default function AdminDashboard() {
             เริ่มจากสิ่งที่ต้องดูแล แล้วค่อยไปต่อกับทุกเรื่องของอาคาร
           </p>
         </div>
-        <Link href="/admin/Register" className="ea-btn ea-btn-primary">
-          <Plus size={18} aria-hidden="true" />
-          เพิ่มผู้เช่าใหม่
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => setAddRoomOpen(true)}
+            disabled={loading || !!loadError}
+            className="ea-btn ea-btn-secondary"
+          >
+            <BedDouble size={18} aria-hidden="true" />
+            เพิ่มห้อง
+          </button>
+          <Link href="/admin/Register" className="ea-btn ea-btn-primary">
+            <Plus size={18} aria-hidden="true" />
+            เพิ่มผู้เช่าใหม่
+          </Link>
+        </div>
       </header>
       {loadError && <PageState error message={loadError} />}
       <section
@@ -398,6 +467,24 @@ export default function AdminDashboard() {
         <RevenueChart data={summary?.revenueChart || []} />
       </div>
 
+      {addRoomOpen && (
+        <Modal
+          isOpen
+          label="เพิ่มห้องพัก"
+          panelClassName="max-w-2xl p-5 sm:p-7"
+          onClose={() => {
+            if (!saving) setAddRoomOpen(false);
+          }}
+        >
+          <AddRoomForm<Room>
+            saving={saving}
+            onSavingChange={setSaving}
+            onCreated={handleRoomCreated}
+            onCancel={() => setAddRoomOpen(false)}
+          />
+        </Modal>
+      )}
+
       {/* --- Modal รายละเอียดห้องพัก --- */}
       {isModalOpen && selectedRoom && (
         <Modal
@@ -580,10 +667,38 @@ export default function AdminDashboard() {
                   )}
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+                <p
+                  id="delete-room-help"
+                  className="ea-help min-w-0 flex-1 basis-56"
+                >
+                  {selectedRoom.status === "occupied"
+                    ? "ห้องนี้มีผู้เช่าอยู่ จึงลบไม่ได้"
+                    : "ลบได้เฉพาะห้องที่ไม่เคยมีสัญญา บิล หรืองานแจ้งซ่อม"}
+                </p>
+                <button
+                  type="button"
+                  disabled={saving || selectedRoom.status === "occupied"}
+                  aria-describedby="delete-room-help"
+                  onClick={() => setConfirmDelete(true)}
+                  className="ea-btn ea-btn-danger"
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                  ลบห้อง
+                </button>
+              </div>
             </div>
           </div>
         </Modal>
       )}
+      <ModalAlert
+        open={confirmDelete}
+        title="ยืนยันการลบห้อง"
+        message={`ลบห้อง ${selectedRoom?.roomNumber ?? ""} ถาวร ลบแล้วกู้คืนไม่ได้`}
+        onConfirm={handleDeleteRoom}
+        onClose={() => setConfirmDelete(false)}
+      />
       <ModalAlert
         open={alertOpen}
         type={alertType}

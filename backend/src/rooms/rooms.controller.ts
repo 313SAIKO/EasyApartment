@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Post,
   Get,
   Param,
@@ -84,5 +85,10 @@ export class RoomsController {
     @Body('status', new ParseEnumPipe(RoomStatus)) status: RoomStatus,
   ) {
     return this.roomsService.updateStatus(id, status);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.roomsService.remove(id);
   }
 }

@@ -6,11 +6,13 @@ export default function Modal({
   onClose,
   children,
   panelClassName = "max-w-lg p-6",
+  label = "รายละเอียด",
 }: {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
   panelClassName?: string;
+  label?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function Modal({
   return (
     <dialog
       ref={dialog}
-      aria-label="รายละเอียด"
+      aria-label={label}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -40,7 +42,7 @@ export default function Modal({
       className={`ui-dialog m-auto w-[calc(100%_-_2rem)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-white shadow-xl ${panelClassName}`}
     >
       <button
-        aria-label="ปิดรายละเอียด"
+        aria-label={`ปิด${label}`}
         onClick={onClose}
         className="absolute z-10 top-2 right-2 flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-white/90 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       >
